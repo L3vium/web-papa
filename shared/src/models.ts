@@ -4,6 +4,7 @@
  * Toute modification ici doit être répercutée dans firestore.rules.
  */
 import type { ForumAccess } from "./constants";
+import type { DrmProviderId, VideoProtection } from "./drm"; // Phase 6 — DRM
 
 /** Timestamp structurel compatible SDK client et Admin SDK. */
 export interface Ts {
@@ -164,6 +165,13 @@ export interface Video {
   createdAt: Ts;
   updatedAt?: Ts;
   createdBy: string;
+  // Phase 6 — DRM
+  /** Protection des sorties publiées (absent = "aes128", vidéos antérieures à la phase 6). */
+  protection?: VideoProtection;
+  /** Protection demandée pour le prochain encodage (adminReencodeVideo) ; sinon selon la configuration DRM. */
+  requestedProtection?: VideoProtection;
+  /** Empaquetage DRM (KID publics uniquement ; les clés restent dans videoKeys/{id}). */
+  drm?: { scheme: "cbcs"; kid: string; audioKid?: string | null; provider: Exclude<DrmProviderId, "none"> };
 }
 /** Segment de retranscription (secondes depuis le début de la vidéo). */
 export interface TranscriptSegment {
@@ -242,6 +250,8 @@ export interface VideoStats {
 export interface VideoKey {
   keyB64: string;
   createdAt: Ts;
+  // Phase 6 — DRM : pour une vidéo `protection: "drm"`, `keyB64` est absent et seules ces clés existent.
+  drm?: { label: "VIDEO" | "AUDIO"; kidHex: string; keyHex: string; ivHex: string }[];
 }
 
 /* ───────────────────────────── Boutique ───────────────────────────── */

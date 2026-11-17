@@ -23,10 +23,20 @@ import { hasCourseAccess } from "./lib/access";
 import { rateLimit } from "./lib/rateLimit";
 import { PUBLIC_SITE_URL, R2_SECRET_ACCESS_KEY, VIDEO_TOKEN_SECRET } from "./lib/params";
 import { signPlaybackToken, verifyPlaybackToken } from "./lib/playbackToken";
-import { deleteVideoAssets, masterUrlFor, uploadHls } from "./lib/videoStore";
+import { deleteVideoAssets, uploadHls } from "./lib/videoStore";
 import { encodeHls, probe } from "./lib/transcode";
 // Phase 5 — retranscription
 import { deleteTranscriptionData, enqueueTranscription, prepareTranscriptionAudio } from "./transcribe";
+// Phase 6 — DRM
+import type { VideoProtection } from "@shared/drm";
+import type { VideoKey } from "@shared/models";
+import type { DrmContentKey } from "./lib/cmaf";
+import { drmRuntime, DRM_LICENSE_DURATION_SEC } from "./lib/drm";
+import { buildPlaybackResponse } from "./lib/drm/playback";
+import type { Rendition } from "./lib/hls";
+import { drmSecretsForDeploy } from "./lib/params";
+import { encodeCmafDrm, PipelineConfigError } from "./lib/transcode";
+import { objectUrlFor } from "./lib/videoStore";
 
 const TRANSCODE_MAX_ATTEMPTS = 2;
 const RAW_RE = /^uploads\/raw\/([A-Za-z0-9_-]{1,128})\/source$/;
@@ -160,20 +170,50 @@ export const transcodeVideo = onTaskDispatched<{ videoId: string }>(
       const info = await probe(input);
       logger.info("Source analysée", { videoId, ...info });
 
-      const keyUri = `${PUBLIC_SITE_URL.value().replace(/\/+$/, "")}/api/video-key?v=${encodeURIComponent(videoId)}`;
+      // Phase 6 — DRM : protection demandée (adminReencodeVideo) ou, à défaut, DRM dès qu'un fournisseur est configuré.
+      const drmCfg = drmRuntime({ secrets: false });
+      const protection: VideoProtection = (snap.data() as Video).requestedProtection ?? (drmCfg.ready ? "drm" : "aes128");
+      if (protection === "drm" && !drmCfg.ready) {
+        throw new PipelineConfigError(
+          `DRM non configuré (${drmCfg.missing.join(" ; ") || "DRM_PROVIDER=none"}). Configurez le fournisseur ou réencodez en AES-128.`,
+        );
+      }
+
       let pending: Promise<unknown> = Promise.resolve();
-      const { key, renditions } = await encodeHls({
-        input,
-        workDir: tmp,
-        outDir,
-        keyUri,
-        info,
-        // 0 → 90 % pendant l'encodage (mises à jour sérialisées, ≥ 5 % d'écart).
-        onProgress: (f) => {
-          pending = pending.then(() => setProgress(f * 90));
-        },
-      });
-      await pending;
+      let renditions: Rendition[];
+      let key: Buffer | null = null;
+      let drmKeys: DrmContentKey[] | null = null;
+      if (protection === "drm") {
+        const cmafWork = path.join(tmp, "cmaf");
+        await mkdir(cmafWork, { recursive: true });
+        ({ keys: drmKeys, renditions } = await encodeCmafDrm({
+          input,
+          workDir: cmafWork,
+          outDir,
+          info,
+          // 0 → 80 % pendant l'encodage, puis empaquetage (→ 88 %).
+          onProgress: (f) => {
+            pending = pending.then(() => setProgress(f * 80));
+          },
+        }));
+        await pending;
+        await rm(cmafWork, { recursive: true, force: true }); // MP4 intermédiaires (RAM)
+        await setProgress(88);
+      } else {
+        const keyUri = `${PUBLIC_SITE_URL.value().replace(/\/+$/, "")}/api/video-key?v=${encodeURIComponent(videoId)}`;
+        ({ key, renditions } = await encodeHls({
+          input,
+          workDir: tmp,
+          outDir,
+          keyUri,
+          info,
+          // 0 → 90 % pendant l'encodage (mises à jour sérialisées, ≥ 5 % d'écart).
+          onProgress: (f) => {
+            pending = pending.then(() => setProgress(f * 90));
+          },
+        }));
+        await pending;
+      }
       // Phase 5 — retranscription : audio extrait avant la suppression de la source (n'échoue jamais).
       const transcriptionAudio = await prepareTranscriptionAudio(videoId, input, tmp, info.hasAudio);
       await rm(input, { force: true }); // libère la mémoire (/tmp est en RAM sur Cloud Functions)
@@ -181,7 +221,10 @@ export const transcodeVideo = onTaskDispatched<{ videoId: string }>(
       await deleteVideoAssets(videoId); // ré-encodage : on repart d'un préfixe propre
       const uploaded = await uploadHls(videoId, outDir, (done, total) => setProgress(90 + (done / total) * 9));
 
-      await db.doc(paths.videoKey(videoId)).set({ keyB64: key.toString("base64"), createdAt: FieldValue.serverTimestamp() });
+      // Phase 6 — DRM : clés de contenu dans la collection serveur uniquement (jamais dans videos/{id}).
+      if (drmKeys) await db.doc(paths.videoKey(videoId)).set({ drm: drmKeys, createdAt: FieldValue.serverTimestamp() });
+      else await db.doc(paths.videoKey(videoId)).set({ keyB64: key!.toString("base64"), createdAt: FieldValue.serverTimestamp() });
+      const videoKid = drmKeys?.find((k) => k.label === "VIDEO")?.kidHex;
       await ref.update({
         status: "ready",
         progress: 100,
@@ -191,12 +234,24 @@ export const transcodeVideo = onTaskDispatched<{ videoId: string }>(
         storage: uploaded.storage,
         error: FieldValue.delete(),
         updatedAt: FieldValue.serverTimestamp(),
+        // Phase 6 — DRM
+        protection,
+        requestedProtection: FieldValue.delete(),
+        drm:
+          drmKeys && videoKid && drmCfg.provider !== "none"
+            ? { scheme: "cbcs", kid: videoKid, audioKid: drmKeys.find((k) => k.label === "AUDIO")?.kidHex ?? null, provider: drmCfg.provider }
+            : FieldValue.delete(),
       });
       await rawFile.delete({ ignoreNotFound: true });
       if (transcriptionAudio) await enqueueTranscription(videoId); // Phase 5 — retranscription
       logger.info("Vidéo prête", { videoId, renditions: renditions.map((r) => r.name), storage: uploaded.storage });
     } catch (err) {
       logger.error("Échec de l'encodage", { videoId, attempt: req.retryCount + 1, err: String(err).slice(0, 2000) });
+      // Phase 6 — DRM : erreur de configuration (packager absent, DRM non configuré) → message explicite, sans nouvel essai.
+      if (err instanceof PipelineConfigError) {
+        await ref.update({ status: "error", error: err.message, updatedAt: FieldValue.serverTimestamp() }).catch(() => undefined);
+        return;
+      }
       if (isFinalAttempt) {
         await ref
           .update({
@@ -221,7 +276,7 @@ export const transcodeVideo = onTaskDispatched<{ videoId: string }>(
 
 export const getPlayback = callable(
   "getPlayback",
-  { fn: { secrets: [VIDEO_TOKEN_SECRET] } },
+  { fn: { secrets: [VIDEO_TOKEN_SECRET, ...drmSecretsForDeploy()] } }, // Phase 6 — DRM : secrets du fournisseur s'il est choisi
   async ({ courseId, lessonId, deviceId }, ctx) => {
     await rateLimit(`playback_${ctx.uid}`, { max: 120, windowSec: 3600 });
 
@@ -242,6 +297,12 @@ export const getPlayback = callable(
     const transcriptDoc = transcriptSnap.data() as Transcript | undefined;
     if (!video || video.status !== "ready" || !video.hlsPrefix) {
       throw new HttpsError("unavailable", "La vidéo est en cours de préparation. Réessayez dans quelques minutes.");
+    }
+    // Phase 6 — DRM : configuration vérifiée AVANT d'enregistrer l'appareil (aucun effet de bord si la lecture est impossible).
+    const drmCfg = video.protection === "drm" ? drmRuntime({ secrets: true }) : null;
+    if (drmCfg && (!drmCfg.ready || drmCfg.provider === "none")) {
+      logger.error("Vidéo DRM mais fournisseur non configuré", { videoId: lesson.videoId, provider: drmCfg.provider, missing: drmCfg.missing });
+      throw new HttpsError("unavailable", "La lecture protégée de cette vidéo est momentanément indisponible. Réessayez plus tard ou prévenez le support.");
     }
 
     // Registre des appareils (anti-partage de compte).
@@ -265,16 +326,43 @@ export const getPlayback = callable(
     const exp = Math.floor(now / 1000) + LIMITS.playbackTokenTtlSec;
     const payload: PlaybackTokenPayload = { uid: ctx.uid, videoId: lesson.videoId, deviceId, exp };
     const token = signPlaybackToken(payload, VIDEO_TOKEN_SECRET.value());
-    return {
-      masterUrl: masterUrlFor(video.hlsPrefix),
+    const transcript =
+      transcriptDoc?.status === "ready" && Array.isArray(transcriptDoc.segments)
+        ? transcriptDoc.segments.map((s) => ({ start: Number(s.start), end: Number(s.end), text: String(s.text ?? "") }))
+        : null;
+
+    // Phase 6 — DRM : jetons de licence du fournisseur (mêmes contrôles d'accès, appareils et filigrane que l'AES).
+    let drm: Parameters<typeof buildPlaybackResponse>[0]["drm"] = null;
+    if (drmCfg && drmCfg.provider !== "none") {
+      const keys = ((await db.doc(paths.videoKey(lesson.videoId)).get()).data() as VideoKey | undefined)?.drm;
+      if (!keys?.length) {
+        logger.error("Clés DRM introuvables", { videoId: lesson.videoId });
+        throw new HttpsError("unavailable", "La vidéo est momentanément indisponible. Réessayez plus tard ou prévenez le support.");
+      }
+      drm = {
+        provider: drmCfg.provider,
+        requireHardware: drmCfg.requireHardware,
+        servers: drmCfg.licenseServers({
+          uid: ctx.uid,
+          contentId: lesson.videoId,
+          keys,
+          requireHardware: drmCfg.requireHardware,
+          requireHdcp: drmCfg.requireHdcp,
+          now: new Date(now),
+          licenseDurationSec: DRM_LICENSE_DURATION_SEC,
+        }),
+      };
+    }
+    const hlsPrefix = video.hlsPrefix;
+    return buildPlaybackResponse({
+      protection: video.protection,
+      objectUrl: (name) => objectUrlFor(hlsPrefix, name),
       token,
       expiresAt: exp * 1000,
       watermark: `${ctx.email || "élève"} · ${ctx.uid.slice(0, 8)}`,
-      transcript:
-        transcriptDoc?.status === "ready" && Array.isArray(transcriptDoc.segments)
-          ? transcriptDoc.segments.map((s) => ({ start: Number(s.start), end: Number(s.end), text: String(s.text ?? "") }))
-          : null,
-    };
+      transcript,
+      drm,
+    });
   },
 );
 

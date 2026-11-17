@@ -179,5 +179,9 @@ export function rewritePlaylist(text: string, resolve: (relative: string) => str
 export function hlsFileMeta(name: string): { contentType: string; cacheControl: string } {
   if (name.endsWith(".m3u8")) return { contentType: "application/vnd.apple.mpegurl", cacheControl: "public, max-age=300" };
   if (name.endsWith(".ts")) return { contentType: "video/mp2t", cacheControl: "public, max-age=31536000, immutable" };
+  // Phase 6 — DRM : sorties CMAF (Shaka Packager)
+  if (name.endsWith(".mpd")) return { contentType: "application/dash+xml", cacheControl: "public, max-age=300" };
+  if (name.endsWith(".m4s")) return { contentType: "video/iso.segment", cacheControl: "public, max-age=31536000, immutable" };
+  if (name.endsWith(".mp4")) return { contentType: "video/mp4", cacheControl: "public, max-age=31536000, immutable" };
   return { contentType: "application/octet-stream", cacheControl: "public, max-age=300" };
 }

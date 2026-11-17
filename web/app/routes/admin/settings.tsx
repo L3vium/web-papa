@@ -5,6 +5,7 @@ import { useSiteConfig } from "~/lib/firestore-hooks";
 import { privateMeta } from "~/lib/seo";
 import { Button, cx, Field, formatDate, Spinner, Textarea } from "~/components/ui";
 import { PageHeader, Section, Toggle, useAction } from "~/components/admin/ui";
+import { DrmStatusPanel } from "~/components/admin/DrmStatusPanel"; // Phase 6 — DRM
 
 export const meta = () => privateMeta("Administration");
 
@@ -121,6 +122,8 @@ export default function AdminSettings() {
             onChange={(v) => setForm({ ...form, maintenance: v })}
           />
         </Section>
+        {/* Phase 6 — DRM */}
+        <DrmStatusPanel />
       </div>
     </form>
   );

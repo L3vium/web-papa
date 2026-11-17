@@ -39,6 +39,8 @@ const LABELS: Record<string, string> = {
   // Phase 3 — exercices
   "review.hide": "Avis masqué",
   "review.unhide": "Avis réaffiché",
+  // Phase 6 — DRM
+  "video.reencode": "Remplacement de la source vidéo demandé",
 };
 
 // Phase 7 — MCP

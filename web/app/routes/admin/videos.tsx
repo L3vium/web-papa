@@ -12,6 +12,9 @@ import { VideoUploader } from "~/components/admin/VideoUploader";
 import { useState } from "react";
 import { Captions } from "lucide-react";
 import { TranscriptEditor } from "~/components/admin/TranscriptEditor";
+// Phase 6 — DRM
+import { ShieldCheck } from "lucide-react";
+import { VideoReencodeDialog } from "~/components/admin/VideoReencodeDialog";
 
 export const meta = () => privateMeta("Administration");
 
@@ -29,6 +32,7 @@ export default function AdminVideos() {
   const confirm = useConfirm();
   const toast = useToast();
   const [transcriptOf, setTranscriptOf] = useState<WithId<Video> | null>(null); // Phase 5 — retranscription
+  const [reencodeOf, setReencodeOf] = useState<WithId<Video> | null>(null); // Phase 6 — DRM
 
   const remove = async (v: WithId<Video>) => {
     const ok = await confirm({
@@ -88,6 +92,7 @@ export default function AdminVideos() {
                   <th className={table.th}>Statut</th>
                   <th className={`${table.th} text-right`}>Durée</th>
                   <th className={table.th}>Qualités</th>
+                  <th className={table.th}>Protection</th>
                   <th className={table.th}>Ajoutée</th>
                   <th className={table.th}>
                     <span className="sr-only">Actions</span>
@@ -123,12 +128,33 @@ export default function AdminVideos() {
                           {!v.renditions?.length && <span className="text-ink-400">—</span>}
                         </div>
                       </td>
+                      {/* Phase 6 — DRM */}
+                      <td className={table.td}>
+                        {v.status !== "ready" ? (
+                          <span className="text-ink-400">—</span>
+                        ) : v.protection === "drm" ? (
+                          <Badge tone="brand">DRM {v.drm?.scheme ?? "cbcs"}</Badge>
+                        ) : (
+                          <Badge>AES-128</Badge>
+                        )}
+                        {v.requestedProtection && v.status === "ready" && (
+                          <p className="mt-1 text-xs text-ink-500">Remplacement en attente de fichier ({v.requestedProtection === "drm" ? "DRM" : "AES-128"})</p>
+                        )}
+                      </td>
                       <td className={`${table.td} whitespace-nowrap text-ink-600`}>{timeAgo(v.createdAt)}</td>
                       <td className={`${table.td} text-right`}>
                         <div className="flex justify-end">
                           {/* Phase 5 — retranscription */}
                           <IconButton label={`Retranscription de ${v.title}`} onClick={() => setTranscriptOf(v)}>
                             <Captions className="size-4" />
+                          </IconButton>
+                          {/* Phase 6 — DRM */}
+                          <IconButton
+                            label={v.protection === "drm" ? `Remplacer la source de ${v.title}` : `Réencoder avec DRM : ${v.title}`}
+                            onClick={() => setReencodeOf(v)}
+                            disabled={v.status === "processing" || v.status === "uploaded"}
+                          >
+                            <ShieldCheck className="size-4" />
                           </IconButton>
                           <IconButton label="Copier l'identifiant" onClick={() => copyId(v.id)}>
                             <Copy className="size-4" />
@@ -148,6 +174,8 @@ export default function AdminVideos() {
       </Section>
       {/* Phase 5 — retranscription */}
       {transcriptOf && <TranscriptEditor video={transcriptOf} open onClose={() => setTranscriptOf(null)} />}
+      {/* Phase 6 — DRM */}
+      {reencodeOf && <VideoReencodeDialog video={reencodeOf} onClose={() => setReencodeOf(null)} />}
     </>
   );
 }

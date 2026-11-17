@@ -9,6 +9,8 @@ import type { McpAuthRequestView, McpClientView, McpGrantView } from "./mcp";
 import type { TranscriptSegment } from "./models"; // Phase 1 — lecteur
 // Phase 3 — exercices
 import { REVIEW_TEXT_MAX, type QuestionSolution } from "./models";
+// Phase 6 — DRM
+import type { DrmStatus, PlaybackDrm, VideoProtection } from "./drm";
 
 const id = z.string().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/, "Identifiant invalide");
 
@@ -180,6 +182,10 @@ export const schemas = {
     text: z.string().trim().max(REVIEW_TEXT_MAX).default(""),
   }),
   adminModerateReview: z.object({ courseId: id, uid: id, hidden: z.boolean() }),
+  // Phase 6 — DRM
+  /** Remplacement de la source d'une vidéo existante (mêmes leçons liées) avec la protection choisie. */
+  adminReencodeVideo: z.object({ videoId: id, protection: z.enum(["aes128", "drm"]) }),
+  adminDrmStatus: z.object({}),
 } as const;
 
 export type FnName = keyof typeof schemas;
@@ -198,6 +204,10 @@ export interface FnOutputs {
     watermark: string;
     /** Retranscription prête (transcripts/{videoId}, statut « ready »), sinon null. */
     transcript: TranscriptSegment[] | null;
+    // Phase 6 — DRM (champs additionnels ; absents = "aes128" pour les anciens serveurs)
+    /** "drm" : lire `drm` avec le moteur Shaka ; `masterUrl` vaut alors le manifeste HLS chiffré cbcs. */
+    protection?: VideoProtection;
+    drm?: PlaybackDrm | null;
   };
   submitQuiz: {
     score: number;
@@ -272,6 +282,9 @@ export interface FnOutputs {
   issueCertificate: { certificateId: string; created: boolean };
   submitReview: { ratingAvg: number; ratingCount: number };
   adminModerateReview: { ok: true };
+  // Phase 6 — DRM
+  adminReencodeVideo: { videoId: string; uploadPath: string };
+  adminDrmStatus: DrmStatus;
 }
 
 /** Jeton de lecture vidéo (payload signé HMAC-SHA256 côté serveur). */

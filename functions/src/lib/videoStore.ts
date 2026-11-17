@@ -21,6 +21,7 @@ import {
 import { bucket } from "./admin";
 import { hlsFileMeta, rewritePlaylist } from "./hls";
 import { R2_ACCESS_KEY_ID, R2_ACCOUNT_ID, R2_BUCKET, R2_PUBLIC_BASE_URL, R2_SECRET_ACCESS_KEY } from "./params";
+import { encodeTemplatePath, rewriteMpd } from "./cmaf"; // Phase 6 — DRM
 
 const R2_PREFIX = "videos";
 const FIREBASE_PREFIX = "hls";
@@ -61,13 +62,30 @@ export function firebaseObjectUrl(objectPath: string, bucketName = bucket().name
   return `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${enc}?alt=media`;
 }
 
+// Phase 6 — DRM
+/** Comme firebaseObjectUrl, pour un gabarit DASH (`…_$Number$.m4s`) : le gabarit reste non encodé. */
+function firebaseTemplateUrl(objectPath: string, bucketName: string): string {
+  const url = firebaseObjectUrl(objectPath, bucketName);
+  return url.replace(encodeURIComponent(objectPath), encodeTemplatePath(objectPath));
+}
+
 /** URL du master playlist à partir du préfixe enregistré dans videos/{id}.hlsPrefix. */
 export function masterUrlFor(hlsPrefix: string): string {
-  const prefix = hlsPrefix.endsWith("/") ? hlsPrefix : `${hlsPrefix}/`;
-  if (prefix.startsWith(`${FIREBASE_PREFIX}/`)) return firebaseObjectUrl(`${prefix}master.m3u8`);
-  const base = R2_PUBLIC_BASE_URL.value().replace(/\/+$/, "");
-  return `${base}/${prefix}master.m3u8`;
+  return objectUrlFor(hlsPrefix, "master.m3u8"); // Phase 6 — DRM : factorisé (comportement identique)
 }
+
+// Phase 6 — DRM
+/** URL publique d'un fichier publié (master.m3u8, manifest.mpd…) à partir de videos/{id}.hlsPrefix. */
+export function objectUrlFor(hlsPrefix: string, name: string): string {
+  const prefix = hlsPrefix.endsWith("/") ? hlsPrefix : `${hlsPrefix}/`;
+  if (prefix.startsWith(`${FIREBASE_PREFIX}/`)) return firebaseObjectUrl(`${prefix}${name}`);
+  const base = R2_PUBLIC_BASE_URL.value().replace(/\/+$/, "");
+  return `${base}/${prefix}${name}`;
+}
+
+/** Fichiers publiables : HLS AES-128 (.m3u8/.ts) et, Phase 6 — DRM, CMAF (.mpd/.m4s/.mp4 d'initialisation). */
+const PUBLISHABLE = /\.(m3u8|ts|mpd|m4s|mp4)$/;
+const isManifest = (n: string) => n.endsWith(".m3u8") || n.endsWith(".mpd");
 
 /** Exécute `fn` sur `items` avec au plus `limit` promesses simultanées. */
 async function pool<T>(items: T[], limit: number, fn: (item: T) => Promise<void>) {
@@ -96,10 +114,10 @@ export async function uploadHls(
   localDir: string,
   onProgress?: (done: number, total: number) => void | Promise<void>,
 ): Promise<UploadResult> {
-  const names = (await readdir(localDir)).filter((n) => n.endsWith(".m3u8") || n.endsWith(".ts"));
+  const names = (await readdir(localDir)).filter((n) => PUBLISHABLE.test(n));
   if (!names.includes("master.m3u8")) throw new Error("master.m3u8 absent de la sortie ffmpeg");
   // Segments d'abord, playlists ensuite : un lecteur ne voit jamais une playlist pointant vers un segment absent.
-  names.sort((a, b) => Number(a.endsWith(".m3u8")) - Number(b.endsWith(".m3u8")) || a.localeCompare(b));
+  names.sort((a, b) => Number(isManifest(a)) - Number(isManifest(b)) || a.localeCompare(b));
   let done = 0;
   const tick = async () => {
     done++;
@@ -132,6 +150,10 @@ export async function uploadHls(
     let body = await readFile(path.join(localDir, name));
     if (name.endsWith(".m3u8")) {
       const text = rewritePlaylist(body.toString("utf8"), (rel) => firebaseObjectUrl(prefix + rel, b.name));
+      body = Buffer.from(text, "utf8");
+    } else if (name.endsWith(".mpd")) {
+      // Phase 6 — DRM : URL absolues dans le MPD, gabarits $Number$ conservés.
+      const text = rewriteMpd(body.toString("utf8"), (rel) => firebaseTemplateUrl(prefix + rel, b.name));
       body = Buffer.from(text, "utf8");
     }
     await b.file(prefix + name).save(body, {
