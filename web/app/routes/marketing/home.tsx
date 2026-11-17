@@ -4,8 +4,8 @@
  * → méthode → crédibilité (formateur / exigence éditoriale) → preuves (uniquement réelles) → offre, garantie
  * et conditions → FAQ → appel à l'action.
  *
- * Tous les textes d'accroche passent par pageText(page, clé, défaut) : ils seront modifiables sur la page
- * (pages/home.fields) sans redéploiement.
+ * Tous les textes d'accroche passent par <PageText k="clé" fallback="défaut" /> (pages/home.fields) :
+ * modifiables sur la page elle-même par un admin (édition marketing), sans redéploiement.
  */
 import { BRAND } from "@shared/brand";
 import { DOMAINS, GLOBAL_FAQ, formatMinutes, getCourse, type CourseMarketing } from "@shared/catalog";
@@ -33,7 +33,8 @@ import { ButtonLink, buttonClass } from "~/components/ui";
 import { ARTICLES } from "~/content/articles";
 import { PILLARS } from "~/content/pillars";
 import { REGULATORY_TIMELINE, TIMELINE_CHECKED_AT } from "~/content/regulatory-timeline";
-import { courseStats, formatRating, pageText, useMarketingShell, type PageFields, type PublicCourse } from "~/lib/marketing-data";
+import { MarketingEditable, PageText } from "~/components/edit/marketing";
+import { courseStats, formatRating, pageText, useMarketingShell, type PublicCourse } from "~/lib/marketing-data";
 import { loadPage } from "~/lib/marketing.server";
 import { faqJsonLd, itemListJsonLd, seo, websiteJsonLd } from "~/lib/seo";
 
@@ -44,18 +45,22 @@ export async function loader() {
   return { page: await loadPage("home") };
 }
 
+// Édition marketing : titre et description par défaut, partagés par `meta` et le panneau SEO de l'éditeur.
+const META = {
+  title: "Formation risques bancaires, conformité et finance durable",
+  description:
+    "Formations en ligne pour les professionnels de la banque : risque de crédit, liquidité, Bâle III/CRR3, DORA, LCB-FT, sanctions, CSRD, SFDR et risque climatique.",
+  path: "/",
+};
+
 export const meta: Route.MetaFunction = ({ loaderData, matches }) => {
   const page = loaderData?.page;
   const shell = matches.find((m) => m?.id === "routes/marketing/layout")?.loaderData as { courses?: PublicCourse[] } | undefined;
   const courses = shell?.courses ?? [];
   return seo({
-    title: pageText(page, "metaTitle", "Formation risques bancaires, conformité et finance durable"),
-    description: pageText(
-      page,
-      "metaDescription",
-      "Formations en ligne pour les professionnels de la banque : risque de crédit, liquidité, Bâle III/CRR3, DORA, LCB-FT, sanctions, CSRD, SFDR et risque climatique.",
-    ),
-    path: "/",
+    title: pageText(page, "metaTitle", META.title),
+    description: pageText(page, "metaDescription", META.description),
+    path: META.path,
     jsonLd: [
       websiteJsonLd(),
       courses.length ? itemListJsonLd(`Formations ${BRAND.name}`, courses.map((c) => ({ name: c.title, path: `/formations/${c.slug}` }))) : null,
@@ -98,7 +103,7 @@ function HeroVisual() {
   );
 }
 
-function Hero({ page, courses }: { page: PageFields; courses: PublicCourse[] }) {
+function Hero({ courses }: { courses: PublicCourse[] }) {
   const totals = courses.reduce(
     (acc, c) => {
       const s = courseStats(c);
@@ -117,20 +122,16 @@ function Hero({ page, courses }: { page: PageFields; courses: PublicCourse[] }) 
       <DarkBackdrop />
       <div className="container-page relative grid items-center gap-14 pb-20 pt-16 sm:pt-24 lg:grid-cols-[1.1fr_0.9fr] lg:pb-28">
         <div>
-          <Eyebrow dark>{pageText(page, "heroEyebrow", "Risques · Conformité · Finance durable")}</Eyebrow>
+          <Eyebrow dark><PageText k="heroEyebrow" fallback={"Risques · Conformité · Finance durable"} /></Eyebrow>
           <h1 className="mt-5 font-display text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.3rem]">
-            {pageText(page, "heroTitle", "Maîtrisez la réglementation bancaire telle que votre superviseur l'attend.")}
+            <PageText k="heroTitle" fallback={"Maîtrisez la réglementation bancaire telle que votre superviseur l'attend."} />
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-200">
-            {pageText(
-              page,
-              "heroLead",
-              "Risque de crédit et IFRS 9, liquidité, Bâle III et CRR3, DORA, LCB-FT, sanctions, CSRD et risques climatiques : des formations en ligne précises, datées et mises à jour, pour les professionnels des risques, de la conformité et de la finance durable.",
-            )}
+            <PageText k="heroLead" fallback={"Risque de crédit et IFRS 9, liquidité, Bâle III et CRR3, DORA, LCB-FT, sanctions, CSRD et risques climatiques : des formations en ligne précises, datées et mises à jour, pour les professionnels des risques, de la conformité et de la finance durable."} long />
           </p>
           <div className="mt-9 flex flex-col gap-3 sm:flex-row">
             <ButtonLink to="/formations" size="lg">
-              {pageText(page, "heroCta", "Découvrir les formations")}
+              <PageText k="heroCta" fallback={"Découvrir les formations"} />
               <ArrowRight aria-hidden className="size-4" />
             </ButtonLink>
             <ButtonLink to="/inscription" size="lg" variant="secondary" className="bg-white/5 text-white ring-white/20 hover:bg-white/10">
@@ -164,19 +165,15 @@ function Hero({ page, courses }: { page: PageFields; courses: PublicCourse[] }) 
 
 /* ───────────── 2. Enjeux réglementaires datés ───────────── */
 
-function Stakes({ page }: { page: PageFields }) {
+function Stakes() {
   return (
     <section aria-labelledby="enjeux-titre" className="bg-white py-20 sm:py-28">
       <div className="container-page">
         <SectionHeading
           id="enjeux-titre"
           eyebrow="Les enjeux"
-          title={pageText(page, "stakesTitle", "En trois ans, le cadre bancaire européen a été réécrit")}
-          lead={pageText(
-            page,
-            "stakesLead",
-            "Fonds propres, résilience numérique, lutte contre le blanchiment, finance durable : chaque texte crée de nouvelles obligations, de nouveaux contrôles et de nouvelles questions du superviseur. Voici le calendrier que les équipes doivent maîtriser.",
-          )}
+          title={<PageText k="stakesTitle" fallback={"En trois ans, le cadre bancaire européen a été réécrit"} />}
+          lead={<PageText k="stakesLead" fallback={"Fonds propres, résilience numérique, lutte contre le blanchiment, finance durable : chaque texte crée de nouvelles obligations, de nouveaux contrôles et de nouvelles questions du superviseur. Voici le calendrier que les équipes doivent maîtriser."} long />}
         />
         <ol className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {REGULATORY_TIMELINE.map((m) => {
@@ -229,21 +226,17 @@ const OUTCOMES = [
   "Documenter chaque décision de façon à ce qu'elle tienne face à l'audit interne et au superviseur.",
 ];
 
-function Outcomes({ page }: { page: PageFields }) {
+function Outcomes() {
   return (
     <section aria-labelledby="resultats-titre" className="bg-ink-50 py-20 sm:py-28">
       <div className="container-page grid gap-12 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
         <div>
           <Eyebrow>Les résultats</Eyebrow>
           <h2 id="resultats-titre" className="mt-3 font-display text-3xl font-semibold tracking-tight text-ink-950 sm:text-4xl">
-            {pageText(page, "outcomesTitle", "Ce que vous saurez faire, concrètement")}
+            <PageText k="outcomesTitle" fallback={"Ce que vous saurez faire, concrètement"} />
           </h2>
           <p className="mt-4 text-lg leading-relaxed text-ink-600">
-            {pageText(
-              page,
-              "outcomesLead",
-              "Pas de vernis réglementaire : des savoir-faire précis, évalués par des quiz corrigés et mobilisables dès le lendemain en poste.",
-            )}
+            <PageText k="outcomesLead" fallback={"Pas de vernis réglementaire : des savoir-faire précis, évalués par des quiz corrigés et mobilisables dès le lendemain en poste."} long />
           </p>
           <ul className="mt-8 space-y-3 text-ink-700">
             {[
@@ -274,7 +267,7 @@ function Outcomes({ page }: { page: PageFields }) {
 
 /* ───────────── 4. Pôles et programme ───────────── */
 
-function Pillars({ page, courses }: { page: PageFields; courses: PublicCourse[] }) {
+function Pillars({ courses }: { courses: PublicCourse[] }) {
   return (
     <section aria-labelledby="poles-titre" className="relative isolate overflow-hidden bg-ink-950 py-20 text-white sm:py-28">
       <DarkBackdrop />
@@ -283,8 +276,8 @@ function Pillars({ page, courses }: { page: PageFields; courses: PublicCourse[] 
           id="poles-titre"
           dark
           eyebrow="Le catalogue"
-          title={pageText(page, "pillarsTitle", "Trois pôles, un même niveau d'exigence")}
-          lead={pageText(page, "pillarsLead", "Choisissez le pôle qui correspond à votre fonction, ou combinez-les avec l'Accès total.")}
+          title={<PageText k="pillarsTitle" fallback={"Trois pôles, un même niveau d'exigence"} />}
+          lead={<PageText k="pillarsLead" fallback={"Choisissez le pôle qui correspond à votre fonction, ou combinez-les avec l'Accès total."} long />}
         />
         <ul className="mt-12 grid gap-6 md:grid-cols-3">
           {PILLARS.map((p) => (
@@ -298,7 +291,7 @@ function Pillars({ page, courses }: { page: PageFields; courses: PublicCourse[] 
   );
 }
 
-function Program({ page, courses, sample }: { page: PageFields; courses: PublicCourse[]; sample: CourseMarketing | undefined }) {
+function Program({ courses, sample }: { courses: PublicCourse[]; sample: CourseMarketing | undefined }) {
   const prices = usePrices();
   return (
     <section aria-labelledby="programme-titre" className="bg-white py-20 sm:py-28">
@@ -306,8 +299,8 @@ function Program({ page, courses, sample }: { page: PageFields; courses: PublicC
         <SectionHeading
           id="programme-titre"
           eyebrow="Le programme"
-          title={pageText(page, "programTitle", "Toutes les formations, pôle par pôle")}
-          lead={pageText(page, "programLead", "Chaque programme est public et détaillé leçon par leçon. Les premières leçons sont en aperçu gratuit.")}
+          title={<PageText k="programTitle" fallback={"Toutes les formations, pôle par pôle"} />}
+          lead={<PageText k="programLead" fallback={"Chaque programme est public et détaillé leçon par leçon. Les premières leçons sont en aperçu gratuit."} long />}
         />
         {DOMAINS.map((d) => {
           const list = courses.filter((c) => c.domain === d.domain);
@@ -359,11 +352,11 @@ const METHOD = [
   { icon: RefreshCw, title: "Et la mise à jour", text: "Quand un texte ou un calendrier évolue, la leçon concernée est révisée. Vous êtes prévenu." },
 ];
 
-function Method({ page }: { page: PageFields }) {
+function Method() {
   return (
     <section aria-labelledby="methode-titre" className="bg-ink-50 py-20 sm:py-28">
       <div className="container-page">
-        <SectionHeading id="methode-titre" eyebrow="La méthode" title={pageText(page, "methodTitle", "Une pédagogie faite pour des professionnels")} center />
+        <SectionHeading id="methode-titre" eyebrow="La méthode" title={<PageText k="methodTitle" fallback={"Une pédagogie faite pour des professionnels"} />} center />
         <ol className="mt-14 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
           {METHOD.map(({ icon: Icon, title, text }, i) => (
             <li key={title} className="rounded-2xl bg-white p-6 ring-1 ring-ink-100">
@@ -411,19 +404,15 @@ function VerifiedRatings({ courses }: { courses: PublicCourse[] }) {
 
 /* ───────────── 7. Offre ───────────── */
 
-function PricingTeaser({ page }: { page: PageFields }) {
+function PricingTeaser() {
   return (
     <section aria-labelledby="tarifs-titre" className="bg-ink-50 py-20 sm:py-28">
       <div className="container-page">
         <SectionHeading
           id="tarifs-titre"
           eyebrow="Tarifs"
-          title={pageText(page, "pricingTitle", "Une formation, ou tout le catalogue")}
-          lead={pageText(
-            page,
-            "pricingLead",
-            "Achetez uniquement la formation dont vous avez besoin, ou accédez à tout le catalogue et à chaque mise à jour avec l'Accès total. Sans engagement.",
-          )}
+          title={<PageText k="pricingTitle" fallback={"Une formation, ou tout le catalogue"} />}
+          lead={<PageText k="pricingLead" fallback={"Achetez uniquement la formation dont vous avez besoin, ou accédez à tout le catalogue et à chaque mise à jour avec l'Accès total. Sans engagement."} long />}
           center
         />
         <div className="mt-12">
@@ -442,12 +431,12 @@ function PricingTeaser({ page }: { page: PageFields }) {
 
 /* ───────────── 8. FAQ ───────────── */
 
-function HomeFaq({ page }: { page: PageFields }) {
+function HomeFaq() {
   return (
     <section aria-labelledby="faq-titre" className="bg-white py-20 sm:py-28">
       <div className="container-page grid gap-12 lg:grid-cols-[0.8fr_1.2fr]">
         <div>
-          <SectionHeading id="faq-titre" eyebrow="Questions fréquentes" title={pageText(page, "faqTitle", "Vos questions, nos réponses")} />
+          <SectionHeading id="faq-titre" eyebrow="Questions fréquentes" title={<PageText k="faqTitle" fallback={"Vos questions, nos réponses"} />} />
           <p className="mt-4 text-ink-600">
             Vous ne trouvez pas votre réponse ?{" "}
             <Link to="/faq" className="font-semibold text-brand-700 hover:underline">
@@ -471,25 +460,27 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   const courses = useMarketingShell()?.courses ?? [];
   const sample = courses.find((c) => c.slug === SAMPLE_SLUG) ?? getCourse(SAMPLE_SLUG);
   return (
-    <main>
-      <Hero page={page} courses={courses} />
-      <Stakes page={page} />
-      <Outcomes page={page} />
-      <Pillars page={page} courses={courses} />
-      <Program page={page} courses={courses} sample={sample} />
-      <Method page={page} />
-      <InstructorSection />
-      <VerifiedRatings courses={courses} />
-      <SocialProofSection />
-      <PricingTeaser page={page} />
-      <RiskReversal />
-      <HomeFaq page={page} />
-      <CtaBand
-        title={pageText(page, "ctaTitle", "Commencez par une leçon gratuite. Jugez sur pièce.")}
-        text={pageText(page, "ctaText", "Créez votre compte en une minute, regardez les leçons en aperçu gratuit et décidez ensuite. Aucune carte bancaire demandée.")}
-        primary={{ to: "/inscription", label: "Commencer gratuitement" }}
-        secondary={{ to: "/formations", label: "Voir les formations" }}
-      />
-    </main>
+    <MarketingEditable pageId="home" fields={page} seo={META}>
+      <main>
+        <Hero courses={courses} />
+        <Stakes />
+        <Outcomes />
+        <Pillars courses={courses} />
+        <Program courses={courses} sample={sample} />
+        <Method />
+        <InstructorSection />
+        <VerifiedRatings courses={courses} />
+        <SocialProofSection />
+        <PricingTeaser />
+        <RiskReversal />
+        <HomeFaq />
+        <CtaBand
+          title={<PageText k="ctaTitle" fallback={"Commencez par une leçon gratuite. Jugez sur pièce."} />}
+          text={<PageText k="ctaText" fallback={"Créez votre compte en une minute, regardez les leçons en aperçu gratuit et décidez ensuite. Aucune carte bancaire demandée."} long />}
+          primary={{ to: "/inscription", label: "Commencer gratuitement" }}
+          secondary={{ to: "/formations", label: "Voir les formations" }}
+        />
+      </main>
+    </MarketingEditable>
   );
 }

@@ -9,6 +9,7 @@
 import { isRouteErrorResponse, Link, Outlet, type ShouldRevalidateFunctionArgs } from "react-router";
 import type { Route } from "./+types/layout";
 import { CookieBanner } from "~/components/CookieBanner";
+import { MarketingEditorHost } from "~/components/edit/marketing";
 import { AnnouncementBar } from "~/components/marketing/AnnouncementBar";
 import { SiteFooter } from "~/components/SiteFooter";
 import { SiteHeader } from "~/components/SiteHeader";
@@ -48,6 +49,8 @@ function Shell({ children }: { children: React.ReactNode }) {
       </div>
       <SiteFooter />
       <CookieBanner />
+      {/* Édition marketing : rien pour un visiteur ; éditeur chargé à la demande pour un admin + MFA. */}
+      <MarketingEditorHost />
     </div>
   );
 }

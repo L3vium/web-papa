@@ -32,3 +32,6 @@ export * from "./drm";
 
 // Phase 2 — éditeur
 export * from "./drafts";
+
+// Édition marketing
+export * from "./marketing";

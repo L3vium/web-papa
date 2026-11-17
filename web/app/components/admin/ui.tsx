@@ -219,6 +219,19 @@ export function AdminProviders({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * Édition marketing : relaie les toasts et confirmations d'un <AdminProviders> vers des composants rendus ailleurs
+ * dans l'arbre (textes modifiables posés dans le contenu de la page publique).
+ */
+export function AdminBridge({ toast, confirm, children }: { toast: ToastApi; confirm: ConfirmFn; children: ReactNode }) {
+  return (
+    <ToastContext.Provider value={toast}>
+      <ConfirmContext.Provider value={confirm}>{children}</ConfirmContext.Provider>
+    </ToastContext.Provider>
+  );
+}
+export type { ConfirmFn, ToastApi };
+
 /* ───────────────────────────── Actions asynchrones ───────────────────────────── */
 
 /**

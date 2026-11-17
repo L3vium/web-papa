@@ -193,6 +193,15 @@ service cloud.firestore {
     function optStr(d, k, max) { return !(k in d) || (d[k] is string && d[k].size() <= max); }
     function optList(d, k, max) { return !(k in d) || (d[k] is list && d[k].size() <= max); }
     function optTs(d, k) { return !(k in d) || d[k] is timestamp; }
+    // Édition marketing : brouillon de page ou de fiche (valeurs validées par zod à la publication).
+    function marketingDraftOk(draftId, d) {
+      return draftId == 'current'
+        && d.keys().hasOnly(['fields', 'updatedAt', 'updatedBy'])
+        && d.fields is map
+        && d.fields.size() <= 200
+        && d.updatedBy == uid()
+        && d.updatedAt == request.time;
+    }
 
     match /courseMarketing/{slug} {
       allow read: if true;
@@ -211,7 +220,9 @@ service cloud.firestore {
       allow delete: if isAdmin();
 
       match /drafts/{draftId} {
-        allow read, write: if isAdmin();
+        // Édition marketing : un seul brouillon « current » { fields, updatedAt, updatedBy }, appliqué par adminPublishMarketing.
+        allow read, delete: if isAdmin();
+        allow create, update: if isAdmin() && marketingDraftOk(draftId, request.resource.data);
       }
     }
 
@@ -227,7 +238,9 @@ service cloud.firestore {
       allow delete: if isAdmin();
 
       match /drafts/{draftId} {
-        allow read, write: if isAdmin();
+        // Édition marketing : un seul brouillon « current » { fields, updatedAt, updatedBy }, appliqué par adminPublishMarketing.
+        allow read, delete: if isAdmin();
+        allow create, update: if isAdmin() && marketingDraftOk(draftId, request.resource.data);
       }
     }
 

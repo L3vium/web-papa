@@ -4,6 +4,7 @@
  *  - « Voir comme apprenant » : masque toute l'interface admin, n'affiche que le contenu publié ;
  *  - formation publiée : nombre de modifications en brouillon, « Publier les modifications (n) », abandon ;
  *  - actions propres à la page (support, prompteur, synchronisation…) passées en `children`.
+ * La barre elle-même (<EditToolbar>) sert aussi aux pages publiques (édition marketing, « Voir comme visiteur »).
  */
 import { CloudUpload, Eye, EyeOff, PencilLine, Undo2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -23,7 +24,6 @@ interface PublishError {
 }
 
 export default function EditBar({ courseId, status, children }: { courseId: string; status?: CourseStatus; children?: ReactNode }) {
-  const mode = useEditMode();
   const session = useEditSession();
   const confirm = useConfirm();
   const toast = useToast();
@@ -31,17 +31,6 @@ export default function EditBar({ courseId, status, children }: { courseId: stri
   const [errors, setErrors] = useState<PublishError[] | null>(null);
   const count = session?.drafts.size ?? 0;
   const direct = status === "draft";
-
-  if (mode.learnerView)
-    return (
-      <div role="region" aria-label="Aperçu apprenant" className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink-950/90 py-1.5 pr-1.5 pl-4 text-sm text-white shadow-xl backdrop-blur">
-        <Eye className="size-4 text-gold-300" aria-hidden />
-        <span>Vue apprenant : contenu publié uniquement</span>
-        <button type="button" onClick={() => setEditMode({ learnerView: false })} className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20">
-          Quitter l'aperçu
-        </button>
-      </div>
-    );
 
   const publish = async () => {
     if (!(await confirm({ title: `Publier ${count} modification${count > 1 ? "s" : ""} ?`, message: "Les apprenants verront immédiatement la nouvelle version.", confirmLabel: "Publier", tone: "primary" })))
@@ -76,74 +65,22 @@ export default function EditBar({ courseId, status, children }: { courseId: stri
 
   return (
     <>
-      <div
-        role="toolbar"
-        aria-label="Édition de la formation"
-        className="fixed bottom-4 left-1/2 z-40 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-full bg-ink-950/95 p-1.5 text-sm text-white shadow-2xl ring-1 ring-white/10 backdrop-blur"
+      <EditToolbar
+        label="Édition de la formation"
+        audience="apprenant"
+        status={
+          status &&
+          (direct ? "Formation en brouillon : enregistrement direct" : `${COURSE_STATUS_LABELS[status]?.label ?? status} : modifications en brouillon`)
+        }
+        statusHint={status ? COURSE_STATUS_LABELS[status]?.hint : undefined}
+        count={count}
+        showPublish={!direct || count > 0}
+        busy={busy}
+        onPublish={() => void publish()}
+        onDiscard={() => void discard()}
       >
-        <button
-          type="button"
-          role="switch"
-          aria-checked={mode.editing}
-          onClick={() => setEditMode({ editing: !mode.editing })}
-          className={cx("inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 font-semibold transition-colors", mode.editing ? "bg-gold-400 text-ink-950" : "hover:bg-white/10")}
-        >
-          <PencilLine className="size-4" aria-hidden />
-          Mode édition
-          <span aria-hidden className={cx("relative h-4 w-7 rounded-full transition-colors", mode.editing ? "bg-ink-950/25" : "bg-white/20")}>
-            <span className={cx("absolute top-0.5 size-3 rounded-full bg-white transition-all", mode.editing ? "left-3.5" : "left-0.5")} />
-          </span>
-        </button>
-
-        {mode.editing && (
-          <>
-            {status && (
-              <span className="hidden shrink-0 px-2 text-xs text-ink-300 md:inline" title={COURSE_STATUS_LABELS[status]?.hint}>
-                {direct ? "Formation en brouillon : enregistrement direct" : `${COURSE_STATUS_LABELS[status]?.label ?? status} : modifications en brouillon`}
-              </span>
-            )}
-            {children && <span className="mx-1 h-5 w-px shrink-0 bg-white/15" aria-hidden />}
-            {children}
-            {(!direct || count > 0) && (
-              <>
-                <span className="mx-1 h-5 w-px shrink-0 bg-white/15" aria-hidden />
-                {count > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => void discard()}
-                    disabled={!!busy}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1.5 text-xs text-ink-200 hover:bg-white/10 disabled:opacity-50"
-                    title="Abandonner toutes les modifications non publiées"
-                  >
-                    {busy === "discard" ? <Spinner className="size-3.5" /> : <Undo2 className="size-3.5" aria-hidden />}
-                    <span className="hidden sm:inline">Abandonner</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => void publish()}
-                  disabled={!count || !!busy}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-brand-500 px-3 py-1.5 font-semibold text-white hover:bg-brand-600 disabled:bg-white/10 disabled:text-ink-300"
-                >
-                  {busy === "publish" ? <Spinner className="size-4" /> : <CloudUpload className="size-4" aria-hidden />}
-                  Publier les modifications ({count})
-                </button>
-              </>
-            )}
-          </>
-        )}
-
-        <span className="mx-1 h-5 w-px shrink-0 bg-white/15" aria-hidden />
-        <button
-          type="button"
-          onClick={() => setEditMode({ learnerView: true })}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-ink-200 hover:bg-white/10 hover:text-white"
-          title="Masquer l'interface d'administration et n'afficher que le contenu publié"
-        >
-          <EyeOff className="size-4" aria-hidden />
-          <span className="hidden sm:inline">Voir comme apprenant</span>
-        </button>
-      </div>
+        {children}
+      </EditToolbar>
 
       <Modal
         open={!!errors?.length}
@@ -168,5 +105,121 @@ export default function EditBar({ courseId, status, children }: { courseId: stri
         </ul>
       </Modal>
     </>
+  );
+}
+
+/**
+ * Barre flottante d'édition (présentation seule) : interrupteur « Mode édition », état, actions de la page,
+ * abandon / publication des brouillons, « Voir comme apprenant » (ou « visiteur » sur le site public).
+ */
+export function EditToolbar({
+  label,
+  audience,
+  status,
+  statusHint,
+  count,
+  showPublish,
+  busy,
+  onPublish,
+  onDiscard,
+  children,
+}: {
+  label: string;
+  audience: "apprenant" | "visiteur";
+  status?: ReactNode;
+  statusHint?: string;
+  count: number;
+  showPublish: boolean;
+  busy: "publish" | "discard" | null;
+  onPublish: () => void;
+  onDiscard: () => void;
+  children?: ReactNode;
+}) {
+  const mode = useEditMode();
+
+  if (mode.learnerView)
+    return (
+      <div role="region" aria-label={`Aperçu ${audience}`} className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink-950/90 py-1.5 pr-1.5 pl-4 text-sm text-white shadow-xl backdrop-blur">
+        <Eye className="size-4 text-gold-300" aria-hidden />
+        <span>{audience === "apprenant" ? "Vue apprenant : contenu publié uniquement" : "Vue visiteur : version publiée"}</span>
+        <button type="button" onClick={() => setEditMode({ learnerView: false })} className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20">
+          Quitter l'aperçu
+        </button>
+      </div>
+    );
+
+  return (
+    <div
+      role="toolbar"
+      aria-label={label}
+      className="fixed bottom-4 left-1/2 z-40 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-full bg-ink-950/95 p-1.5 text-sm text-white shadow-2xl ring-1 ring-white/10 backdrop-blur"
+    >
+      <button
+        type="button"
+        role="switch"
+        aria-checked={mode.editing}
+        onClick={() => setEditMode({ editing: !mode.editing })}
+        className={cx("inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 font-semibold transition-colors", mode.editing ? "bg-gold-400 text-ink-950" : "hover:bg-white/10")}
+      >
+        <PencilLine className="size-4" aria-hidden />
+        Mode édition
+        <span aria-hidden className={cx("relative h-4 w-7 rounded-full transition-colors", mode.editing ? "bg-ink-950/25" : "bg-white/20")}>
+          <span className={cx("absolute top-0.5 size-3 rounded-full bg-white transition-all", mode.editing ? "left-3.5" : "left-0.5")} />
+        </span>
+      </button>
+
+      {mode.editing && (
+        <>
+          {status && (
+            <span className="hidden shrink-0 px-2 text-xs text-ink-300 md:inline" title={statusHint}>
+              {status}
+            </span>
+          )}
+          {children && <span className="mx-1 h-5 w-px shrink-0 bg-white/15" aria-hidden />}
+          {children}
+          {showPublish && (
+            <>
+              <span className="mx-1 h-5 w-px shrink-0 bg-white/15" aria-hidden />
+              {count > 0 && (
+                <button
+                  type="button"
+                  onClick={onDiscard}
+                  disabled={!!busy}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1.5 text-xs text-ink-200 hover:bg-white/10 disabled:opacity-50"
+                  title="Abandonner toutes les modifications non publiées"
+                >
+                  {busy === "discard" ? <Spinner className="size-3.5" /> : <Undo2 className="size-3.5" aria-hidden />}
+                  <span className="hidden sm:inline">Abandonner</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onPublish}
+                disabled={!count || !!busy}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-brand-500 px-3 py-1.5 font-semibold text-white hover:bg-brand-600 disabled:bg-white/10 disabled:text-ink-300"
+              >
+                {busy === "publish" ? <Spinner className="size-4" /> : <CloudUpload className="size-4" aria-hidden />}
+                Publier les modifications ({count})
+              </button>
+            </>
+          )}
+        </>
+      )}
+
+      <span className="mx-1 h-5 w-px shrink-0 bg-white/15" aria-hidden />
+      <button
+        type="button"
+        onClick={() => setEditMode({ learnerView: true })}
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-ink-200 hover:bg-white/10 hover:text-white"
+        title={
+          audience === "apprenant"
+            ? "Masquer l'interface d'administration et n'afficher que le contenu publié"
+            : "Masquer l'interface d'administration et afficher la version publiée"
+        }
+      >
+        <EyeOff className="size-4" aria-hidden />
+        <span className="hidden sm:inline">{`Voir comme ${audience}`}</span>
+      </button>
+    </div>
   );
 }

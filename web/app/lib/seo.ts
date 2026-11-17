@@ -29,8 +29,11 @@ const ORG_ID = `${BRAND.url}/#organization`;
 const SITE_ID = `${BRAND.url}/#website`;
 const PERSON_ID = `${BRAND.url}/#formateur`;
 
+/** Titre de la balise <title> : nom de marque ajouté si la place le permet (aussi utilisé par l'aperçu SEO de l'éditeur). */
+export const seoFullTitle = (title: string) => (title.includes(BRAND.name) || title.length > 48 ? title : `${title} | ${BRAND.name}`);
+
 export function seo({ title, description, path, image = "/og-default.png", noindex, type = "website", jsonLd = [], article }: SeoInput): MetaDescriptor[] {
-  const fullTitle = title.includes(BRAND.name) || title.length > 48 ? title : `${title} | ${BRAND.name}`;
+  const fullTitle = seoFullTitle(title);
   const url = absoluteUrl(path);
   const img = image.startsWith("http") ? image : absoluteUrl(image);
   return [
