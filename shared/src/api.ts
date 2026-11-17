@@ -129,6 +129,9 @@ export const schemas = {
     dropAuto: z.boolean().default(false),
   }),
   adminProposeCues: z.object({ courseId: id, lessonId: id, apply: z.boolean().default(false) }),
+  // Phase 4 — statistiques
+  /** Recalcule les statistiques quotidiennes (aujourd'hui + `backfillDays` jours passés) puis stats/summary. */
+  adminRefreshStats: z.object({ backfillDays: z.number().int().min(1).max(180).optional() }),
 } as const;
 
 export type FnName = keyof typeof schemas;
@@ -190,6 +193,9 @@ export interface FnOutputs {
     slides: { slide: number; start: number | null; end: number | null; score: number }[];
     applied: boolean;
   };
+
+  // Phase 4 — statistiques
+  adminRefreshStats: { daysComputed: number; asOf: string };
 }
 
 /** Jeton de lecture vidéo (payload signé HMAC-SHA256 côté serveur). */

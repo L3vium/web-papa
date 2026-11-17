@@ -34,6 +34,8 @@ const LABELS: Record<string, string> = {
   "transcript.relaunch": "Retranscription relancée",
   "transcript.edit": "Retranscription corrigée",
   "lesson.cues.propose": "Synchronisation slides appliquée (proposition automatique)",
+  // Phase 4 — statistiques
+  "stats.refresh": "Statistiques recalculées",
 };
 
 export const actionLabel = (action: string) => LABELS[action] ?? action;

@@ -62,6 +62,9 @@ export default [
       route("forum", "routes/admin/forum.tsx"),
       route("reglages", "routes/admin/settings.tsx"),
       route("journal", "routes/admin/audit.tsx"),
+      // Phase 4 — statistiques
+      route("statistiques", "routes/admin/analytics/index.tsx"),
+      route("statistiques/:courseId/:lessonId", "routes/admin/analytics/video.tsx"),
     ]),
   ]),
 

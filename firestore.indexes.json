@@ -53,7 +53,16 @@
       { "fieldPath": "bannedUntil", "order": "ASCENDING" } ] },
     { "collectionGroup": "entitlements", "queryScope": "COLLECTION_GROUP", "fields": [
       { "fieldPath": "type", "order": "ASCENDING" },
-      { "fieldPath": "active", "order": "ASCENDING" } ] }
+      { "fieldPath": "active", "order": "ASCENDING" } ] },
+    { "collectionGroup": "entitlements", "queryScope": "COLLECTION_GROUP", "fields": [
+      { "fieldPath": "courseId", "order": "ASCENDING" },
+      { "fieldPath": "active", "order": "ASCENDING" } ] },
+    { "collectionGroup": "orders", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "courseId", "order": "ASCENDING" },
+      { "fieldPath": "status", "order": "ASCENDING" } ] },
+    { "collectionGroup": "videoStats", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "courseId", "order": "ASCENDING" },
+      { "fieldPath": "lessonId", "order": "ASCENDING" } ] }
   ],
   "fieldOverrides": [
     { "collectionGroup": "posts", "fieldPath": "authorId", "indexes": [

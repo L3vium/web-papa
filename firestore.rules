@@ -138,6 +138,21 @@ service cloud.firestore {
         allow write: if false;
       }
     }
+    // Phase 4 — statistiques
+    // stats/summary et stats/daily/days/{jour} : agrégés par rollupStats / adminRefreshStats, lus par l'admin.
+    match /stats/{docId} {
+      allow read: if isAdmin();
+      allow write: if false;
+      match /days/{day} {
+        allow read: if isAdmin();
+        allow write: if false;
+      }
+    }
+    // quizStats/{courseId}__{lessonId} : alimenté par la correction serveur des quiz, lu par l'admin.
+    match /quizStats/{statId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
     match /videoKeys/{videoId} {
       allow read, write: if false; // serveur uniquement, même pour les admins
     }

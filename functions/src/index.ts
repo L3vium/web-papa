@@ -16,3 +16,5 @@ export * from "./forum";
 export * from "./admin";
 // Phase 5 — retranscription
 export * from "./transcribe";
+// Phase 4 — statistiques
+export * from "./stats";

@@ -12,3 +12,6 @@ functions/.secret.local
 service-account*.json
 *-firebase-adminsdk-*.json
 .DS_Store
+
+# Claude Code (worktrees des agents, reglages locaux)
+.claude/
