@@ -38,7 +38,19 @@ const LABELS: Record<string, string> = {
   "stats.refresh": "Statistiques recalculées",
 };
 
-export const actionLabel = (action: string) => LABELS[action] ?? action;
+// Phase 7 — MCP
+const MCP_LABELS: Record<string, string> = {
+  "mcp.authorize": "Connecteur Claude autorisé",
+  "mcp.deny": "Connecteur Claude refusé",
+  "mcp.connect": "Connecteur Claude connecté",
+  "mcp.grant.revoke": "Connexion Claude révoquée",
+  "mcp.grant.revoke.client": "Connexion Claude fermée par le client",
+  "mcp.grant.revoke.reuse": "Connexion Claude révoquée (jeton réutilisé)",
+  "mcp.client.revoke": "Client Claude supprimé",
+};
+const mcpToolLabel = (action: string) => (action.startsWith("mcp.") ? `Claude : ${action.slice(4)}` : undefined);
+
+export const actionLabel = (action: string) => LABELS[action] ?? MCP_LABELS[action] ?? mcpToolLabel(action) ?? action;
 
 /** Auteurs non humains du journal (tâches planifiées, webhooks). */
 export const SYSTEM_ACTORS: Record<string, string> = { system: "Système", stripe: "Stripe" };

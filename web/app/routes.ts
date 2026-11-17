@@ -65,6 +65,9 @@ export default [
       // Phase 4 — statistiques
       route("statistiques", "routes/admin/analytics/index.tsx"),
       route("statistiques/:courseId/:lessonId", "routes/admin/analytics/video.tsx"),
+      // Phase 7 — MCP
+      route("connecteur-mcp", "routes/admin/mcp.tsx"),
+      route("connecteur-mcp/autoriser", "routes/admin/mcp-authorize.tsx"),
     ]),
   ]),
 

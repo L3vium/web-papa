@@ -18,3 +18,5 @@ export * from "./admin";
 export * from "./transcribe";
 // Phase 4 — statistiques
 export * from "./stats";
+// Phase 7 — MCP
+export * from "./mcp";

@@ -7,6 +7,12 @@
     "rewrites": [
       { "source": "/api/video-key", "function": { "functionId": "videoKey", "region": "europe-west1" } },
       { "source": "/api/stripe-webhook", "function": { "functionId": "stripeWebhook", "region": "europe-west1" } },
+      { "source": "/api/mcp", "function": { "functionId": "mcp", "region": "europe-west1" } },
+      { "source": "/.well-known/oauth-protected-resource", "function": { "functionId": "mcp", "region": "europe-west1" } },
+      { "source": "/.well-known/oauth-protected-resource/**", "function": { "functionId": "mcp", "region": "europe-west1" } },
+      { "source": "/.well-known/oauth-authorization-server", "function": { "functionId": "mcp", "region": "europe-west1" } },
+      { "source": "/.well-known/oauth-authorization-server/**", "function": { "functionId": "mcp", "region": "europe-west1" } },
+      { "source": "/oauth/**", "function": { "functionId": "mcp", "region": "europe-west1" } },
       { "source": "/app/**", "destination": "/__spa-fallback.html" },
       { "source": "/admin/**", "destination": "/__spa-fallback.html" },
       { "source": "**", "destination": "/__spa-fallback.html" }

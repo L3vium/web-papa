@@ -23,6 +23,13 @@ export default defineConfig({
         target: "http://127.0.0.1:5001",
         rewrite: () => "/demo-papa/europe-west1/stripeWebhook",
       },
+      // Phase 7 — MCP : serveur MCP + OAuth (MCP Inspector sur http://localhost:5173/api/mcp).
+      ...Object.fromEntries(
+        ["/api/mcp", "/.well-known/oauth-protected-resource", "/.well-known/oauth-authorization-server", "/oauth/"].map((p) => [
+          p,
+          { target: "http://127.0.0.1:5001", rewrite: (path: string) => `/demo-papa/europe-west1/mcp${path}` },
+        ]),
+      ),
     },
   },
   build: { sourcemap: false },

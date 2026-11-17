@@ -21,3 +21,9 @@ export const TRANSCRIBE_ENABLED = defineString("TRANSCRIBE_ENABLED", { default: 
 export const SPEECH_LOCATION = defineString("SPEECH_LOCATION", { default: "europe-west4" });
 /** Modèle Speech-to-Text v2 : `chirp_2` (horodatage par mot, jusqu'à 8 h d'audio) ou `chirp_3`. */
 export const SPEECH_MODEL = defineString("SPEECH_MODEL", { default: "chirp_2" });
+// Phase 7 — MCP
+/**
+ * Hôtes autorisés pour les redirect_uri OAuth du connecteur MCP (liste séparée par des virgules).
+ * claude.ai / claude.com : connecteurs personnalisés Claude ; localhost / 127.0.0.1 : MCP Inspector, Claude Code.
+ */
+export const MCP_ALLOWED_REDIRECT_HOSTS = defineString("MCP_ALLOWED_REDIRECT_HOSTS", { default: "claude.ai,claude.com,localhost,127.0.0.1" });

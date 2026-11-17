@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   ChartLine,
+  Bot,
   GraduationCap,
   LayoutDashboard,
   Menu,
@@ -35,6 +36,8 @@ const NAV: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
   { to: "/admin/forum", label: "Forum", icon: MessagesSquare },
   { to: "/admin/reglages", label: "Réglages", icon: Settings },
   { to: "/admin/journal", label: "Journal", icon: ScrollText },
+  // Phase 7 — MCP
+  { to: "/admin/connecteur-mcp", label: "Connecteur Claude", icon: Bot },
 ];
 
 export default function AdminLayout() {
