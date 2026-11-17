@@ -11,6 +11,8 @@ import type { TranscriptSegment } from "./models"; // Phase 1 — lecteur
 import { REVIEW_TEXT_MAX, type QuestionSolution } from "./models";
 // Phase 6 — DRM
 import type { DrmStatus, PlaybackDrm, VideoProtection } from "./drm";
+// Édition marketing
+import { marketingTargetsSchema } from "./marketing";
 
 const id = z.string().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/, "Identifiant invalide");
 
@@ -193,6 +195,9 @@ export const schemas = {
     /** Clés des brouillons à abandonner ; absent = tous. */
     keys: z.array(z.string().min(1).max(400)).max(500).optional(),
   }),
+  // Édition marketing : brouillons des pages publiques (pages/{id}/drafts/current, courseMarketing/{slug}/drafts/current).
+  adminPublishMarketing: marketingTargetsSchema,
+  adminDiscardMarketing: marketingTargetsSchema,
 } as const;
 
 export type FnName = keyof typeof schemas;
@@ -297,6 +302,11 @@ export interface FnOutputs {
   /** published=false : rien n'a été écrit, `errors` liste les brouillons à corriger. */
   adminPublishDrafts: { published: boolean; applied: number; errors: { key: string; target: string; message: string }[] };
   adminDiscardDrafts: { discarded: number };
+
+  // Édition marketing
+  /** published=false : rien n'a été écrit, `errors` liste les brouillons à corriger. */
+  adminPublishMarketing: { published: boolean; pages: number; courses: number; errors: { target: string; message: string }[] };
+  adminDiscardMarketing: { discarded: number };
 }
 
 /** Jeton de lecture vidéo (payload signé HMAC-SHA256 côté serveur). */

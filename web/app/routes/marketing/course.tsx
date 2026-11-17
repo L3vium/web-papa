@@ -35,6 +35,7 @@ import { InstructorSection, RiskReversal } from "~/components/marketing/sections
 import { Badge, buttonClass, cx } from "~/components/ui";
 import { ARTICLES } from "~/content/articles";
 import { PRODUCT_IDS, checkoutPath } from "~/content/pricing";
+import { CourseText, EditableBlock, MarketingEditable, useMarketingCourse, useMarketingEditing } from "~/components/edit/marketing";
 import { courseStats, formatRating, useMarketingShell, type PublicCourse, type PublicReview } from "~/lib/marketing-data";
 import { loadCoursePage, loadShell } from "~/lib/marketing.server";
 import { breadcrumbJsonLd, courseJsonLd, faqJsonLd, seo } from "~/lib/seo";
@@ -206,7 +207,18 @@ function Reviews({ course, reviews }: { course: PublicCourse; reviews: PublicRev
 /* ───────────── Page ───────────── */
 
 export default function CoursePage({ loaderData }: Route.ComponentProps) {
-  const { course, reviews, priceEur } = loaderData;
+  const { course } = loaderData;
+  // Édition marketing : promesse, listes, FAQ et SEO modifiables sur la page (courseMarketing/{slug}).
+  return (
+    <MarketingEditable course={course} seo={{ title: course.metaTitle, description: course.metaDescription, path: `/formations/${course.slug}` }}>
+      <CourseView {...loaderData} />
+    </MarketingEditable>
+  );
+}
+
+function CourseView({ course: published, reviews, priceEur }: Route.ComponentProps["loaderData"]) {
+  const course = useMarketingCourse(published);
+  const editing = useMarketingEditing();
   const prices = usePrices();
   const shell = useMarketingShell();
   const domain = getDomain(course.domain);
@@ -304,19 +316,21 @@ export default function CoursePage({ loaderData }: Route.ComponentProps) {
       <div className="container-page grid gap-12 py-14 lg:grid-cols-[1fr_22rem] lg:gap-16 lg:py-16">
         <div className="min-w-0 space-y-16">
           {/* Ce que vous allez apprendre */}
-          {course.outcomes.length > 0 && (
+          {(course.outcomes.length > 0 || editing) && (
             <section aria-labelledby="objectifs-titre" className="rounded-2xl p-6 ring-1 ring-ink-200 sm:p-8">
               <h2 id="objectifs-titre" className="font-display text-2xl font-semibold text-ink-950">
                 Ce que vous allez apprendre
               </h2>
-              <ul className="mt-6 grid gap-x-8 gap-y-4 sm:grid-cols-2">
-                {course.outcomes.map((o) => (
-                  <li key={o} className="flex gap-3 text-ink-800">
-                    <Check aria-hidden className="mt-0.5 size-5 shrink-0 text-brand-600" />
-                    {o}
-                  </li>
-                ))}
-              </ul>
+              <EditableBlock field="outcomes" label="Ce que vous allez apprendre">
+                <ul className="mt-6 grid gap-x-8 gap-y-4 sm:grid-cols-2">
+                  {course.outcomes.map((o) => (
+                    <li key={o} className="flex gap-3 text-ink-800">
+                      <Check aria-hidden className="mt-0.5 size-5 shrink-0 text-brand-600" />
+                      {o}
+                    </li>
+                  ))}
+                </ul>
+              </EditableBlock>
             </section>
           )}
 
@@ -349,43 +363,49 @@ export default function CoursePage({ loaderData }: Route.ComponentProps) {
 
           {/* Prérequis + public */}
           <section aria-label="Prérequis et public" className="grid gap-6 md:grid-cols-2">
-            {course.prerequisites.length > 0 && (
+            {(course.prerequisites.length > 0 || editing) && (
               <div className="rounded-2xl p-6 ring-1 ring-ink-100">
                 <Target aria-hidden className="size-6 text-gold-600" />
                 <h2 className="mt-4 text-lg font-semibold text-ink-950">Prérequis</h2>
-                <ul className="mt-3 space-y-2.5 text-ink-700">
-                  {course.prerequisites.map((p) => (
-                    <li key={p} className="flex gap-2.5">
-                      <span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-gold-500" />
-                      {p}
-                    </li>
-                  ))}
-                </ul>
+                <EditableBlock field="prerequisites" label="Prérequis">
+                  <ul className="mt-3 space-y-2.5 text-ink-700">
+                    {course.prerequisites.map((p) => (
+                      <li key={p} className="flex gap-2.5">
+                        <span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-gold-500" />
+                        {p}
+                      </li>
+                    ))}
+                  </ul>
+                </EditableBlock>
               </div>
             )}
-            {course.audience.length > 0 && (
+            {(course.audience.length > 0 || editing) && (
               <div className="rounded-2xl p-6 ring-1 ring-ink-100">
                 <UserRound aria-hidden className="size-6 text-brand-600" />
                 <h2 className="mt-4 text-lg font-semibold text-ink-950">À qui s'adresse cette formation ?</h2>
-                <ul className="mt-3 space-y-2.5 text-ink-700">
-                  {course.audience.map((a) => (
-                    <li key={a} className="flex gap-2.5">
-                      <span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-brand-500" />
-                      {a}
-                    </li>
-                  ))}
-                </ul>
+                <EditableBlock field="audience" label="À qui s'adresse cette formation ?">
+                  <ul className="mt-3 space-y-2.5 text-ink-700">
+                    {course.audience.map((a) => (
+                      <li key={a} className="flex gap-2.5">
+                        <span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-brand-500" />
+                        {a}
+                      </li>
+                    ))}
+                  </ul>
+                </EditableBlock>
               </div>
             )}
           </section>
 
           {/* Description */}
-          {course.promise && (
+          {(course.promise || editing) && (
             <section aria-labelledby="description-titre">
               <h2 id="description-titre" className="font-display text-2xl font-semibold text-ink-950">
                 Description
               </h2>
-              <p className="mt-4 text-lg leading-relaxed text-ink-800">{course.promise}</p>
+              <p className="mt-4 text-lg leading-relaxed text-ink-800">
+                <CourseText field="promise" />
+              </p>
               <p className="mt-4 leading-relaxed text-ink-700">
                 Cette formation fait partie du pôle{" "}
                 <Link to={domain.path} className="font-semibold text-brand-700 hover:underline">
@@ -399,12 +419,14 @@ export default function CoursePage({ loaderData }: Route.ComponentProps) {
           <Reviews course={course} reviews={reviews} />
 
           {/* FAQ */}
-          {course.faq.length > 0 && (
+          {(course.faq.length > 0 || editing) && (
             <section aria-labelledby="faq-titre">
               <h2 id="faq-titre" className="font-display text-2xl font-semibold text-ink-950 sm:text-3xl">
                 Questions sur cette formation
               </h2>
-              <FaqList items={course.faq} className="mt-6" />
+              <EditableBlock field="faq" label="Questions sur cette formation">
+                <FaqList items={course.faq} className="mt-6" />
+              </EditableBlock>
               <p className="mt-4 text-sm text-ink-600">
                 D'autres questions ? Consultez la{" "}
                 <Link to="/faq" className="font-semibold text-brand-700 hover:underline">

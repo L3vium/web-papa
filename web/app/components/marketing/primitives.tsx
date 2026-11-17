@@ -83,7 +83,7 @@ export function PageHero({
   children,
 }: {
   crumbs?: Crumb[];
-  eyebrow?: string;
+  eyebrow?: ReactNode;
   title: ReactNode;
   lead?: ReactNode;
   children?: ReactNode;
@@ -112,7 +112,7 @@ export function SectionHeading({
   center = false,
   id,
 }: {
-  eyebrow?: string;
+  eyebrow?: ReactNode;
   title: ReactNode;
   lead?: ReactNode;
   dark?: boolean;

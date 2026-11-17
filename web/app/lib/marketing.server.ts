@@ -116,6 +116,27 @@ function readPrices(docs: { id: string; data: Data }[]): PriceTable {
 
 /* ───────────── Loaders publics ───────────── */
 
+// Édition marketing : config/marketing.version est incrémenté à chaque publication (adminPublishMarketing) et
+// entre dans la clé du cache mémoire des textes : une publication est servie par cette instance en ≤ 15 s (le CDN
+// garde ensuite les pages jusqu'à 5 minutes). Une seule lecture par instance toutes les 15 s.
+const VERSION_TTL = 15_000;
+
+function marketingVersion(): Promise<string> {
+  return cached("marketing:version", VERSION_TTL, async () => {
+    const db = await adminDb();
+    if (!db) return "0";
+    try {
+      const v = (await withTimeout(db.doc("config/marketing").get(), 1500)).get("version") as unknown;
+      return typeof v === "number" || typeof v === "string" ? String(v) : "0";
+    } catch {
+      return "0";
+    }
+  });
+}
+
+/** Cache mémoire des contenus éditables, invalidé à chaque publication. */
+const cachedEditable = <T>(key: string, load: () => Promise<T>): Promise<T> => marketingVersion().then((v) => cached(`${key}@${v}`, TTL, load));
+
 /** Formations publiées + prix : données communes à toutes les pages du site public. */
 export function loadShell(): Promise<MarketingShellData> {
   return cached("shell", TTL, async () => {
@@ -144,7 +165,7 @@ export function loadShell(): Promise<MarketingShellData> {
 /** Textes éditables d'une page (pages/{pageId}.fields). Objet vide si absent. */
 export function loadPage(pageId: string): Promise<PageFields> {
   if (!PAGE_ID.test(pageId)) return Promise.resolve({});
-  return cached(`page:${pageId}`, TTL, async () => {
+  return cachedEditable(`page:${pageId}`, async () => {
     const db = await adminDb();
     if (!db) return {};
     try {
@@ -229,7 +250,7 @@ export interface CoursePageData {
  */
 export function loadCoursePage(slug: string): Promise<CoursePageData | null> {
   if (!SLUG.test(slug)) return Promise.resolve(null);
-  return cached(`course:${slug}`, TTL, async () => {
+  return cachedEditable(`course:${slug}`, async () => {
     const cat = getCourse(slug);
     const fallback = cat ? { course: catalogCourse(cat), reviews: [] } : null;
     const db = await adminDb();
