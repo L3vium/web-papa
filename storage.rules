@@ -1,0 +1,65 @@
+rules_version = '2';
+
+// Refus par défaut. Les vidéos ne sont JAMAIS servies depuis Storage :
+// le MP4 brut est déposé ici par un admin, encodé en HLS chiffré puis supprimé.
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() { return request.auth != null; }
+    function hasMfa() {
+      return request.auth.token.get('mfaExempt', false) == true
+        || request.auth.token.firebase.get('sign_in_second_factor', null) != null;
+    }
+    function isAdmin() { return signedIn() && request.auth.token.get('admin', false) == true && hasMfa(); }
+    function isBanned() { return signedIn() && request.auth.token.get('banned', false) == true; }
+    function activeEntitlement(id) {
+      let p = /databases/(default)/documents/users/$(request.auth.uid)/entitlements/$(id);
+      return firestore.exists(p) && firestore.get(p).data.active == true;
+    }
+
+    // Upload vidéo brut (admin) — 5 Go max, vidéo uniquement.
+    match /uploads/raw/{videoId}/source {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.size < 5 * 1024 * 1024 * 1024
+        && request.resource.contentType.matches('video/.*');
+      allow delete: if isAdmin();
+    }
+
+    // Avatars : publics, propriétaire uniquement, images légères.
+    match /avatars/{userId}/avatar {
+      allow read: if true;
+      allow write: if signedIn() && request.auth.uid == userId && !isBanned()
+        && request.resource.size < 2 * 1024 * 1024
+        && request.resource.contentType.matches('image/(png|jpeg|webp)');
+      allow delete: if signedIn() && request.auth.uid == userId;
+    }
+
+    // Ressources de cours (PDF, Excel…) : ayants droit uniquement.
+    match /resources/{courseId}/{fileName} {
+      allow read: if signedIn() && !isBanned()
+        && (isAdmin() || activeEntitlement(courseId) || activeEntitlement('all'));
+      allow write: if isAdmin()
+        && request.resource.size < 100 * 1024 * 1024
+        && request.resource.contentType in [
+          'application/pdf',
+          'application/zip',
+          'application/vnd.ms-excel',
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+        ];
+      allow delete: if isAdmin();
+    }
+
+    // Repli sans R2 (dev/émulateur) : segments HLS CHIFFRÉS, inutilisables sans la clé servie par /api/video-key.
+    match /hls/{videoId}/{file=**} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

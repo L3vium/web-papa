@@ -1,0 +1,16 @@
+{
+  "name": "FinanceCampus — Formations aux métiers de la finance",
+  "short_name": "FinanceCampus",
+  "description": "Formations en ligne aux métiers de la finance : vidéos, cas pratiques, quiz et forum d'entraide.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#07121f",
+  "theme_color": "#0d1e31",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/logo.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

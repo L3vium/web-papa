@@ -1,0 +1,65 @@
+{
+  "indexes": [
+    { "collectionGroup": "threads", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "categoryId", "order": "ASCENDING" },
+      { "fieldPath": "hidden", "order": "ASCENDING" },
+      { "fieldPath": "pinned", "order": "DESCENDING" },
+      { "fieldPath": "lastPostAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "threads", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "categoryId", "order": "ASCENDING" },
+      { "fieldPath": "pinned", "order": "DESCENDING" },
+      { "fieldPath": "lastPostAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "threads", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "hidden", "order": "ASCENDING" },
+      { "fieldPath": "lastPostAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "threads", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "keywords", "arrayConfig": "CONTAINS" },
+      { "fieldPath": "hidden", "order": "ASCENDING" },
+      { "fieldPath": "lastPostAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "threads", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "tags", "arrayConfig": "CONTAINS" },
+      { "fieldPath": "hidden", "order": "ASCENDING" },
+      { "fieldPath": "lastPostAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "threads", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "courseId", "order": "ASCENDING" },
+      { "fieldPath": "hidden", "order": "ASCENDING" },
+      { "fieldPath": "lastPostAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "posts", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "hidden", "order": "ASCENDING" },
+      { "fieldPath": "createdAt", "order": "ASCENDING" } ] },
+    { "collectionGroup": "reports", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "status", "order": "ASCENDING" },
+      { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "orders", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "uid", "order": "ASCENDING" },
+      { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "courses", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "published", "order": "ASCENDING" },
+      { "fieldPath": "order", "order": "ASCENDING" } ] },
+    { "collectionGroup": "lessons", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "published", "order": "ASCENDING" },
+      { "fieldPath": "order", "order": "ASCENDING" } ] },
+    { "collectionGroup": "products", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "active", "order": "ASCENDING" },
+      { "fieldPath": "order", "order": "ASCENDING" } ] },
+    { "collectionGroup": "notifications", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "read", "order": "ASCENDING" },
+      { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "orders", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "status", "order": "ASCENDING" },
+      { "fieldPath": "createdAt", "order": "ASCENDING" } ] },
+    { "collectionGroup": "users", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "banned", "order": "ASCENDING" },
+      { "fieldPath": "bannedUntil", "order": "ASCENDING" } ] },
+    { "collectionGroup": "entitlements", "queryScope": "COLLECTION_GROUP", "fields": [
+      { "fieldPath": "type", "order": "ASCENDING" },
+      { "fieldPath": "active", "order": "ASCENDING" } ] }
+  ],
+  "fieldOverrides": [
+    { "collectionGroup": "posts", "fieldPath": "authorId", "indexes": [
+      { "order": "ASCENDING", "queryScope": "COLLECTION" },
+      { "order": "DESCENDING", "queryScope": "COLLECTION" },
+      { "arrayConfig": "CONTAINS", "queryScope": "COLLECTION" },
+      { "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" } ] }
+  ]
+}

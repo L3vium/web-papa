@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <!--
+    Image de partage par défaut (Open Graph / Twitter), 1200×630.
+    Le nom de marque est écrit en dur ici (fichier statique) : le mettre à jour si BRAND.name change,
+    puis réexporter og-default.png (les réseaux sociaux n'acceptent pas le SVG).
+  -->
+  <defs>
+    <radialGradient id="glow" cx="0.5" cy="0" r="0.8">
+      <stop offset="0" stop-color="#12b386" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#12b386" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gold" cx="1" cy="1" r="0.6">
+      <stop offset="0" stop-color="#e7bd62" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#e7bd62" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="56" height="56" patternUnits="userSpaceOnUse">
+      <path d="M56 0H0v56" fill="none" stroke="#ffffff" stroke-opacity="0.06"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="630" fill="#07121f"/>
+  <rect width="1200" height="630" fill="url(#grid)"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+  <rect width="1200" height="630" fill="url(#gold)"/>
+
+  <!-- Monogramme -->
+  <g transform="translate(80 80)">
+    <rect width="88" height="88" rx="22" fill="#0d1e31" stroke="#ffffff" stroke-opacity="0.14"/>
+    <rect x="22" y="47" width="11" height="22" rx="3" fill="#12b386"/>
+    <rect x="38.5" y="36" width="11" height="33" rx="3" fill="#12b386"/>
+    <rect x="55" y="25" width="11" height="44" rx="3" fill="#34cd9f"/>
+    <path d="M19 40 36 27.5l11 5.5 22-16.5" fill="none" stroke="#e7bd62" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="69" cy="16.5" r="4.4" fill="#e7bd62"/>
+  </g>
+  <text x="192" y="137" font-family="'Fraunces Variable', Fraunces, Georgia, serif" font-size="40" font-weight="600" fill="#ffffff">FinanceCampus</text>
+
+  <text x="80" y="300" font-family="'Fraunces Variable', Fraunces, Georgia, serif" font-size="68" font-weight="600" fill="#ffffff">Entrez dans la finance avec</text>
+  <text x="80" y="384" font-family="'Fraunces Variable', Fraunces, Georgia, serif" font-size="68" font-weight="600" fill="#f1d38f">les compétences qui comptent.</text>
+
+  <text x="80" y="470" font-family="'Inter Variable', Inter, 'Segoe UI', Arial, sans-serif" font-size="28" fill="#c9d6e3">Analyse financière · Contrôle de gestion · Audit · M&amp;A</text>
+  <text x="80" y="512" font-family="'Inter Variable', Inter, 'Segoe UI', Arial, sans-serif" font-size="28" fill="#c9d6e3">Gestion de patrimoine · Risques · Marchés</text>
+
+  <rect x="80" y="552" width="64" height="4" rx="2" fill="#e7bd62"/>
+  <text x="1120" y="560" text-anchor="end" font-family="'Inter Variable', Inter, 'Segoe UI', Arial, sans-serif" font-size="24" font-weight="600" fill="#34cd9f">financecampus.fr</text>
+</svg>

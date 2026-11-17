@@ -1,0 +1,77 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/fraunces";
+
+/*
+ * Design tokens — palette « confiance financière » : bleu nuit (ink), vert émeraude (brand), or (gold).
+ * Utiliser ces tokens plutôt que des couleurs en dur : bg-ink-900, text-brand-600, ring-gold-400…
+ */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
+
+  --color-ink-50: #f4f7fa;
+  --color-ink-100: #e6edf4;
+  --color-ink-200: #c9d6e3;
+  --color-ink-300: #9fb4c9;
+  --color-ink-400: #6f8ba6;
+  --color-ink-500: #4b6a88;
+  --color-ink-600: #36536f;
+  --color-ink-700: #263f58;
+  --color-ink-800: #172c42;
+  --color-ink-900: #0d1e31;
+  --color-ink-950: #07121f;
+
+  --color-brand-50: #ecfdf6;
+  --color-brand-100: #d1faea;
+  --color-brand-200: #a7f2d6;
+  --color-brand-300: #6ee4bd;
+  --color-brand-400: #34cd9f;
+  --color-brand-500: #12b386;
+  --color-brand-600: #07916d;
+  --color-brand-700: #08745a;
+  --color-brand-800: #0b5c49;
+  --color-brand-900: #0b4b3d;
+
+  --color-gold-300: #f1d38f;
+  --color-gold-400: #e7bd62;
+  --color-gold-500: #d6a23f;
+  --color-gold-600: #b5832a;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-white font-sans text-ink-900 antialiased;
+  }
+  h1, h2, h3 {
+    @apply text-balance;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-500;
+  }
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8;
+  }
+  .prose-content {
+    @apply max-w-none leading-relaxed text-ink-800;
+  }
+  .prose-content :where(h2) { @apply mt-8 mb-3 font-display text-2xl font-semibold text-ink-900; }
+  .prose-content :where(h3) { @apply mt-6 mb-2 text-lg font-semibold text-ink-900; }
+  .prose-content :where(p) { @apply my-3; }
+  .prose-content :where(ul) { @apply my-3 list-disc pl-6; }
+  .prose-content :where(ol) { @apply my-3 list-decimal pl-6; }
+  .prose-content :where(a) { @apply text-brand-700 underline underline-offset-2; }
+  .prose-content :where(code) { @apply rounded bg-ink-100 px-1 py-0.5 text-sm; }
+  .prose-content :where(pre) { @apply my-4 overflow-x-auto rounded-lg bg-ink-950 p-4 text-sm text-ink-50; }
+  .prose-content :where(pre code) { @apply bg-transparent p-0; }
+  .prose-content :where(blockquote) { @apply my-4 border-l-4 border-brand-400 pl-4 italic text-ink-600; }
+  .prose-content :where(table) { @apply my-4 w-full border-collapse text-sm; }
+  .prose-content :where(th, td) { @apply border border-ink-200 px-3 py-2 text-left; }
+}

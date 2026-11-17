@@ -1,0 +1,14 @@
+node_modules/
+web/build/
+web/.react-router/
+functions/lib/
+.emulator-data/
+*.log
+.env
+.env.local
+!functions/.env.local
+.env.*.local
+functions/.secret.local
+service-account*.json
+*-firebase-adminsdk-*.json
+.DS_Store

@@ -1,0 +1,219 @@
+rules_version = '2';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Principes :
+//  • Refus par défaut. Tout ce qui touche à l'argent, aux droits d'accès, aux clés
+//    vidéo, aux réponses de quiz et au forum s'écrit UNIQUEMENT via Cloud Functions
+//    (Admin SDK, qui contourne ces règles après ses propres contrôles).
+//  • Rôles = custom claims (admin, moderator, member, banned) posés par le serveur.
+//  • Admin = claim admin + MFA (sauf comptes de dev marqués mfaExempt par script).
+// Modèle : shared/src/models.ts
+// ─────────────────────────────────────────────────────────────────────────────
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function claims() { return request.auth.token; }
+    function isBanned() { return signedIn() && claims().get('banned', false) == true; }
+    function hasMfa() {
+      return claims().get('mfaExempt', false) == true
+        || claims().firebase.get('sign_in_second_factor', null) != null;
+    }
+    function isAdmin() { return signedIn() && claims().get('admin', false) == true && hasMfa(); }
+    function isMod() { return isAdmin() || (signedIn() && claims().get('moderator', false) == true); }
+    function isMember() { return signedIn() && claims().get('member', false) == true; }
+    function emailVerified() { return signedIn() && claims().get('email_verified', false) == true; }
+
+    function activeEntitlement(id) {
+      return exists(/databases/$(database)/documents/users/$(uid())/entitlements/$(id))
+        && get(/databases/$(database)/documents/users/$(uid())/entitlements/$(id)).data.active == true;
+    }
+    function hasCourseAccess(courseId) {
+      return signedIn() && !isBanned() && (isAdmin() || activeEntitlement(courseId) || activeEntitlement('all'));
+    }
+
+    function forumAccess() {
+      return get(/databases/$(database)/documents/config/site).data.get('forumAccess', 'paid');
+    }
+    function canReadForum() {
+      let level = forumAccess();
+      return level == 'public_read'
+        || (signedIn() && !isBanned() && (
+              isMod()
+              || isMember()
+              || (level == 'registered' && emailVerified())
+           ));
+    }
+
+    // ── Configuration ──
+    match /config/{docId} {
+      allow read: if docId == 'site';
+      allow write: if false; // via callable adminSetSettings (audité)
+    }
+
+    // ── Catalogue ──
+    match /courses/{courseId} {
+      function coursePublished() {
+        return get(/databases/$(database)/documents/courses/$(courseId)).data.published == true;
+      }
+
+      allow read: if resource.data.published == true || isAdmin();
+      allow write: if isAdmin()
+        && request.resource.data.slug == courseId
+        && request.resource.data.title is string
+        && request.resource.data.title.size() <= 140
+        && request.resource.data.published is bool;
+
+      match /modules/{moduleId} {
+        allow read: if coursePublished() || isAdmin();
+        allow write: if isAdmin();
+      }
+      match /lessons/{lessonId} {
+        allow read: if (resource.data.published == true && coursePublished()) || isAdmin();
+        allow write: if isAdmin()
+          && request.resource.data.type in ['video', 'quiz', 'text']
+          && request.resource.data.freePreview is bool
+          && request.resource.data.published is bool;
+      }
+
+      function isFreePreview(lessonId) {
+        let lesson = get(/databases/$(database)/documents/courses/$(courseId)/lessons/$(lessonId)).data;
+        return lesson.freePreview == true && lesson.published == true && coursePublished();
+      }
+
+      // Contenu et questions de quiz : ayants droit (ou aperçu gratuit pour tout compte connecté).
+      match /content/{lessonId} {
+        allow read: if hasCourseAccess(courseId) || (signedIn() && !isBanned() && isFreePreview(lessonId));
+        allow write: if isAdmin();
+      }
+      match /quizzes/{lessonId} {
+        allow read: if hasCourseAccess(courseId) || (signedIn() && !isBanned() && isFreePreview(lessonId));
+        allow write: if isAdmin();
+      }
+      // Réponses : jamais lisibles par un élève — correction serveur (submitQuiz).
+      match /quizAnswers/{lessonId} {
+        allow read, write: if isAdmin();
+      }
+    }
+
+    // ── Vidéos ──
+    match /videos/{videoId} {
+      allow read: if isAdmin();
+      allow write: if false; // pipeline + callables admin
+    }
+    match /videoKeys/{videoId} {
+      allow read, write: if false; // serveur uniquement, même pour les admins
+    }
+
+    // ── Boutique ──
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if false; // synchronisé avec Stripe par adminUpsertProduct
+    }
+    match /orders/{orderId} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == uid());
+      allow write: if false;
+    }
+
+    // ── Utilisateurs ──
+    match /users/{userId} {
+      function isOwner() { return signedIn() && uid() == userId; }
+
+      allow read: if isOwner() || isAdmin();
+      allow write: if false; // créé par trigger auth, modifié par callables
+
+      match /entitlements/{entId} {
+        allow read: if isOwner() || isAdmin();
+        allow write: if false; // webhook Stripe / adminGrantAccess uniquement
+      }
+
+      match /progress/{courseId} {
+        allow read: if isOwner() || isAdmin();
+        allow create, update: if isOwner() && !isBanned()
+          && request.resource.data.keys().hasOnly(['completedLessons', 'lastLessonId', 'positions', 'updatedAt'])
+          && request.resource.data.completedLessons is list
+          && request.resource.data.completedLessons.size() <= 500
+          && request.resource.data.positions is map
+          && request.resource.data.positions.size() <= 500
+          && (!('lastLessonId' in request.resource.data) || (request.resource.data.lastLessonId is string && request.resource.data.lastLessonId.size() <= 128))
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner();
+      }
+
+      match /quizAttempts/{attemptId} {
+        allow read: if isOwner() || isAdmin();
+        allow write: if false;
+      }
+
+      match /notifications/{notifId} {
+        allow read, delete: if isOwner();
+        allow update: if isOwner()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+          && request.resource.data.read is bool;
+        allow create: if false;
+      }
+
+      match /private/{docId} {
+        allow read, write: if false;
+      }
+    }
+
+    match /profiles/{userId} {
+      allow read: if canReadForum() || (signedIn() && uid() == userId) || isAdmin();
+      // Seul l'avatar est modifiable directement (après upload Storage) ; le reste via updateProfile.
+      allow update: if signedIn() && uid() == userId && !isBanned()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avatarUrl'])
+        && request.resource.data.avatarUrl is string
+        && request.resource.data.avatarUrl.size() < 1024
+        && request.resource.data.avatarUrl.matches('^https?://.*avatars%2F' + userId + '%2Favatar.*');
+      allow create, delete: if false;
+    }
+
+    // ── Forum ──
+    match /forumCategories/{categoryId} {
+      allow read: if canReadForum();
+      allow write: if isAdmin()
+        && request.resource.data.title is string
+        && request.resource.data.title.size() <= 80
+        && request.resource.data.order is int;
+    }
+
+    match /threads/{threadId} {
+      allow read: if canReadForum() && (resource.data.hidden == false || isMod());
+      allow write: if false; // callables forum*
+
+      match /posts/{postId} {
+        allow read: if canReadForum()
+          && (resource.data.hidden == false || isMod())
+          && (get(/databases/$(database)/documents/threads/$(threadId)).data.hidden == false || isMod());
+        allow write: if false;
+
+        match /votes/{voterId} {
+          allow read: if signedIn() && uid() == voterId;
+          allow write: if false;
+        }
+      }
+
+      match /subscribers/{subscriberId} {
+        allow read: if signedIn() && uid() == subscriberId;
+        allow write: if false;
+      }
+    }
+
+    match /reports/{reportId} {
+      allow read: if isMod();
+      allow write: if false;
+    }
+
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // stripeEvents, rateLimits, playbackSessions… : serveur uniquement (refus par défaut).
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
