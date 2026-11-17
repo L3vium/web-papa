@@ -94,6 +94,8 @@ npm run typecheck
 ### 2.4 Paramètres & secrets des Functions
 `functions/.env` (non secret) : `PUBLIC_SITE_URL`, `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_PUBLIC_BASE_URL`, `STRIPE_TAX_ENABLED`.
 
+Phase 5 — retranscription : `TRANSCRIBE_ENABLED` (défaut `true`), `SPEECH_LOCATION` (défaut `europe-west4`), `SPEECH_MODEL` (défaut `chirp_2`). Activer l'API Speech-to-Text et accorder `roles/speech.client` au compte de service des Functions : voir [VIDEO_PIPELINE.md](VIDEO_PIPELINE.md#retranscription-automatique-phase-5).
+
 Secrets (Google Secret Manager) :
 ```bash
 firebase functions:secrets:set STRIPE_SECRET_KEY

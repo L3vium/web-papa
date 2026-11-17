@@ -8,6 +8,10 @@ import { privateMeta } from "~/lib/seo";
 import { Alert, Badge, EmptyState, formatDuration, Spinner, timeAgo } from "~/components/ui";
 import { IconButton, PageHeader, Progress, Section, table, useAction, useConfirm, useToast } from "~/components/admin/ui";
 import { VideoUploader } from "~/components/admin/VideoUploader";
+// Phase 5 — retranscription
+import { useState } from "react";
+import { Captions } from "lucide-react";
+import { TranscriptEditor } from "~/components/admin/TranscriptEditor";
 
 export const meta = () => privateMeta("Administration");
 
@@ -24,6 +28,7 @@ export default function AdminVideos() {
   const { run, isPending } = useAction();
   const confirm = useConfirm();
   const toast = useToast();
+  const [transcriptOf, setTranscriptOf] = useState<WithId<Video> | null>(null); // Phase 5 — retranscription
 
   const remove = async (v: WithId<Video>) => {
     const ok = await confirm({
@@ -121,6 +126,10 @@ export default function AdminVideos() {
                       <td className={`${table.td} whitespace-nowrap text-ink-600`}>{timeAgo(v.createdAt)}</td>
                       <td className={`${table.td} text-right`}>
                         <div className="flex justify-end">
+                          {/* Phase 5 — retranscription */}
+                          <IconButton label={`Retranscription de ${v.title}`} onClick={() => setTranscriptOf(v)}>
+                            <Captions className="size-4" />
+                          </IconButton>
                           <IconButton label="Copier l'identifiant" onClick={() => copyId(v.id)}>
                             <Copy className="size-4" />
                           </IconButton>
@@ -137,6 +146,8 @@ export default function AdminVideos() {
           </div>
         )}
       </Section>
+      {/* Phase 5 — retranscription */}
+      {transcriptOf && <TranscriptEditor video={transcriptOf} open onClose={() => setTranscriptOf(null)} />}
     </>
   );
 }
