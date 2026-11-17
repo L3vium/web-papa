@@ -76,6 +76,11 @@ service firebase.storage {
       allow write: if false;
     }
 
+    // Phase 5 — retranscription : audio FLAC temporaire (Cloud Functions + Speech-to-Text uniquement).
+    match /transcription-audio/{file} {
+      allow read, write: if false;
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }

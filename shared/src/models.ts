@@ -180,6 +180,20 @@ export interface Transcript {
   /** true dès qu'un humain a relu/corrigé le texte (l'auto-transcription ne l'écrase plus). */
   edited?: boolean;
   updatedAt?: Ts;
+  // Phase 5 — retranscription
+  /** Retranscription automatique produite alors que `edited` était vrai (proposée à l'admin, jamais servie). */
+  autoSegments?: TranscriptSegment[];
+  autoUpdatedAt?: Ts;
+  /** Erreur de la dernière retranscription automatique quand une version utilisable existe (le statut reste « ready »). */
+  autoError?: string;
+  /**
+   * Retranscription automatique en cours (null sinon). `operation` = opération Speech-to-Text,
+   * reprise si la tâche est réessayée. Tant qu'une version utilisable existe (éditée, ou prête),
+   * `status` reste « ready » et le suivi se fait ici.
+   */
+  job?: { state: "pending" | "processing"; operation?: string; progress?: number; startedAt: Ts } | null;
+  /** Modèle et région de la dernière retranscription automatique (ex. "chirp_2 @ europe-west4"). */
+  engine?: string;
 }
 
 /* ───────────────────────────── Audience ───────────────────────────── */
@@ -450,4 +464,6 @@ export const storagePaths = {
   avatar: (uid: string) => `avatars/${uid}/avatar`,
   resource: (courseId: string, file: string) => `resources/${courseId}/${file}`,
   deckAsset: (courseId: string, lessonId: string, file: string) => `deck-assets/${courseId}/${lessonId}/${file}`,
+  // Phase 5 — retranscription : audio mono 16 kHz extrait à l'encodage, serveur uniquement.
+  transcriptionAudio: (videoId: string) => `transcription-audio/${videoId}.flac`,
 } as const;

@@ -108,6 +108,27 @@ export const schemas = {
   adminCreateVideo: z.object({ title: z.string().trim().min(2).max(140) }),
   adminDeleteVideo: z.object({ videoId: id }),
   adminStats: z.object({}),
+
+  // Phase 5 — retranscription
+  adminTranscribeVideo: z.object({ videoId: id }),
+  adminSaveTranscript: z.object({
+    videoId: id,
+    language: z.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/, "Code de langue BCP-47 attendu").default("fr-FR"),
+    segments: z
+      .array(
+        z
+          .object({
+            start: z.number().min(0).max(24 * 3600),
+            end: z.number().min(0).max(24 * 3600),
+            text: z.string().trim().min(1, "Texte vide").max(2_000),
+          })
+          .refine((s) => s.end > s.start, "La fin doit être après le début"),
+      )
+      .max(20_000),
+    /** Supprime la version automatique en attente (autoSegments). */
+    dropAuto: z.boolean().default(false),
+  }),
+  adminProposeCues: z.object({ courseId: id, lessonId: id, apply: z.boolean().default(false) }),
 } as const;
 
 export type FnName = keyof typeof schemas;
@@ -159,6 +180,15 @@ export interface FnOutputs {
     revenue30dCents: number;
     orders30d: number;
     openReports: number;
+  };
+  // Phase 5 — retranscription
+  adminTranscribeVideo: { queued: true };
+  adminSaveTranscript: { ok: true; segments: number };
+  adminProposeCues: {
+    cues: { t: number; slide: number; step: number }[];
+    /** Une entrée par slide visible (ordre du deck) : début/fin retenus, null si non retrouvée. */
+    slides: { slide: number; start: number | null; end: number | null; score: number }[];
+    applied: boolean;
   };
 }
 

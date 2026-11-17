@@ -93,3 +93,12 @@ export async function encodeHls(o: EncodeOptions): Promise<EncodeResult> {
   if (code !== 0) throw new Error(`ffmpeg a échoué (code ${code}) : ${stderr.slice(-800)}`);
   return { key, renditions };
 }
+
+/* ───────────── Phase 5 — retranscription : extraction audio (indépendante de l'encodage HLS) ───────────── */
+
+/** Extrait la première piste audio en FLAC mono 16 kHz (format recommandé par Speech-to-Text). */
+export async function extractAudioFlac(input: string, output: string): Promise<void> {
+  const args = ["-hide_banner", "-nostdin", "-y", "-i", input, "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "16000", "-sample_fmt", "s16", "-c:a", "flac", output];
+  const { code, stderr } = await runFfmpeg(args);
+  if (code !== 0) throw new Error(`Extraction audio impossible (code ${code}) : ${stderr.slice(-600)}`);
+}

@@ -13,3 +13,11 @@ export const R2_BUCKET = defineString("R2_BUCKET", { default: "videos" });
 export const R2_ACCESS_KEY_ID = defineString("R2_ACCESS_KEY_ID", { default: "" });
 export const R2_PUBLIC_BASE_URL = defineString("R2_PUBLIC_BASE_URL", { default: "" });
 export const STRIPE_TAX_ENABLED = defineString("STRIPE_TAX_ENABLED", { default: "false" });
+
+// Phase 5 — retranscription (Speech-to-Text v2, voir docs/VIDEO_PIPELINE.md)
+/** "false" désactive la retranscription automatique (statut « error » avec un message explicite). */
+export const TRANSCRIBE_ENABLED = defineString("TRANSCRIBE_ENABLED", { default: "true" });
+/** Région Speech-to-Text v2 : `europe-west4` (chirp_2) ou multi-région `eu` (chirp_3). */
+export const SPEECH_LOCATION = defineString("SPEECH_LOCATION", { default: "europe-west4" });
+/** Modèle Speech-to-Text v2 : `chirp_2` (horodatage par mot, jusqu'à 8 h d'audio) ou `chirp_3`. */
+export const SPEECH_MODEL = defineString("SPEECH_MODEL", { default: "chirp_2" });

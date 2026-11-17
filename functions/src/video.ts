@@ -25,6 +25,8 @@ import { PUBLIC_SITE_URL, R2_SECRET_ACCESS_KEY, VIDEO_TOKEN_SECRET } from "./lib
 import { signPlaybackToken, verifyPlaybackToken } from "./lib/playbackToken";
 import { deleteVideoAssets, masterUrlFor, uploadHls } from "./lib/videoStore";
 import { encodeHls, probe } from "./lib/transcode";
+// Phase 5 — retranscription
+import { deleteTranscriptionData, enqueueTranscription, prepareTranscriptionAudio } from "./transcribe";
 
 const TRANSCODE_MAX_ATTEMPTS = 2;
 const RAW_RE = /^uploads\/raw\/([A-Za-z0-9_-]{1,128})\/source$/;
@@ -58,6 +60,7 @@ export const adminDeleteVideo = callable(
     await deleteVideoAssets(videoId);
     await bucket().file(storagePaths.rawVideo(videoId)).delete({ ignoreNotFound: true });
     await db.doc(paths.videoKey(videoId)).delete();
+    await deleteTranscriptionData(videoId); // Phase 5 — retranscription
     await ref.delete();
     await audit(ctx.uid, "video.delete", paths.video(videoId), { title: snap.data()?.title ?? null });
     return { ok: true };
@@ -171,6 +174,8 @@ export const transcodeVideo = onTaskDispatched<{ videoId: string }>(
         },
       });
       await pending;
+      // Phase 5 — retranscription : audio extrait avant la suppression de la source (n'échoue jamais).
+      const transcriptionAudio = await prepareTranscriptionAudio(videoId, input, tmp, info.hasAudio);
       await rm(input, { force: true }); // libère la mémoire (/tmp est en RAM sur Cloud Functions)
 
       await deleteVideoAssets(videoId); // ré-encodage : on repart d'un préfixe propre
@@ -188,6 +193,7 @@ export const transcodeVideo = onTaskDispatched<{ videoId: string }>(
         updatedAt: FieldValue.serverTimestamp(),
       });
       await rawFile.delete({ ignoreNotFound: true });
+      if (transcriptionAudio) await enqueueTranscription(videoId); // Phase 5 — retranscription
       logger.info("Vidéo prête", { videoId, renditions: renditions.map((r) => r.name), storage: uploaded.storage });
     } catch (err) {
       logger.error("Échec de l'encodage", { videoId, attempt: req.retryCount + 1, err: String(err).slice(0, 2000) });
