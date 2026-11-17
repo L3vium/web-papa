@@ -182,6 +182,41 @@ service cloud.firestore {
         allow write: if false; // trackWatch
       }
 
+      // Phase 1 — lecteur
+      // Saisies de l'apprenant dans un support ({courseId}__{lessonId}) : map `values` (≤ 200 clés).
+      // Chaque écriture déclare dans `changed` (≤ 10) les clés modifiées : ce sont exactement les clés
+      // touchées, et chacune doit être une chaîne ≤ 5000 caractères (les règles ne savent pas itérer une map).
+      match /deckData/{key} {
+        function deckValueOk(vals, ch, i) {
+          return ch.size() <= i || (ch[i] is string && vals.get(ch[i], null) is string && vals[ch[i]].size() <= 5000);
+        }
+        function deckChangedOk(vals, ch) {
+          return deckValueOk(vals, ch, 0) && deckValueOk(vals, ch, 1) && deckValueOk(vals, ch, 2)
+            && deckValueOk(vals, ch, 3) && deckValueOk(vals, ch, 4) && deckValueOk(vals, ch, 5)
+            && deckValueOk(vals, ch, 6) && deckValueOk(vals, ch, 7) && deckValueOk(vals, ch, 8)
+            && deckValueOk(vals, ch, 9);
+        }
+        function deckDataOk() {
+          let d = request.resource.data;
+          return key.matches('^[A-Za-z0-9_-]{1,128}__[A-Za-z0-9_-]{1,128}$')
+            && d.keys().hasOnly(['values', 'changed', 'updatedAt'])
+            && d.values is map
+            && d.values.size() <= 200
+            && d.changed is list
+            && d.changed.size() >= 1
+            && d.changed.size() <= 10
+            && deckChangedOk(d.values, d.changed)
+            && d.updatedAt == request.time;
+        }
+
+        allow read: if isOwner() || isAdmin();
+        allow create: if isOwner() && !isBanned() && deckDataOk()
+          && request.resource.data.values.keys().toSet().hasOnly(request.resource.data.changed);
+        allow update: if isOwner() && !isBanned() && deckDataOk()
+          && request.resource.data.values.diff(resource.data.get('values', {})).affectedKeys().hasOnly(request.resource.data.changed);
+        allow delete: if isOwner();
+      }
+
       match /quizAttempts/{attemptId} {
         allow read: if isOwner() || isAdmin();
         allow write: if false;

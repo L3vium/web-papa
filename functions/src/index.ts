@@ -14,3 +14,6 @@ export * from "./video";
 export * from "./quiz";
 export * from "./forum";
 export * from "./admin";
+
+// Phase 1 — lecteur
+export * from "./watch";

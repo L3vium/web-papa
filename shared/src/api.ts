@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import { FORUM_ACCESS_LEVELS, LIMITS } from "./constants";
+import type { TranscriptSegment } from "./models"; // Phase 1 — lecteur
 
 const id = z.string().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/, "Identifiant invalide");
 
@@ -108,6 +109,21 @@ export const schemas = {
   adminCreateVideo: z.object({ title: z.string().trim().min(2).max(140) }),
   adminDeleteVideo: z.object({ videoId: id }),
   adminStats: z.object({}),
+
+  // Phase 1 — lecteur
+  /** Plages réellement lues (secondes média) depuis le dernier envoi ; voir functions/src/watch.ts. */
+  trackWatch: z.object({
+    courseId: id,
+    lessonId: id,
+    /** Identifiant aléatoire d'une séance de lecture (un montage du lecteur). */
+    sessionId: z.string().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/),
+    /** Numéro d'envoi croissant dans la séance (anti-doublon en cas de nouvel essai réseau). */
+    seq: z.number().int().min(0).max(1_000_000).optional(),
+    ranges: z
+      .array(z.object({ from: z.number().finite().min(0).max(86_400), to: z.number().finite().min(0).max(86_400) }))
+      .min(1)
+      .max(50),
+  }),
 } as const;
 
 export type FnName = keyof typeof schemas;
@@ -124,6 +140,8 @@ export interface FnOutputs {
     token: string;
     expiresAt: number;
     watermark: string;
+    /** Retranscription prête (transcripts/{videoId}, statut « ready »), sinon null. */
+    transcript: TranscriptSegment[] | null;
   };
   submitQuiz: {
     score: number;
@@ -160,6 +178,9 @@ export interface FnOutputs {
     orders30d: number;
     openReports: number;
   };
+
+  // Phase 1 — lecteur
+  trackWatch: { ok: true; recorded: boolean };
 }
 
 /** Jeton de lecture vidéo (payload signé HMAC-SHA256 côté serveur). */

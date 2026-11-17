@@ -229,3 +229,75 @@ describe("forum", () => {
     await assertFails(setDoc(doc(adminDb(), "config/site"), { forumAccess: "public_read" }));
   });
 });
+
+// Phase 1 — lecteur
+describe("saisies apprenant dans un support (deckData)", () => {
+  const path = "users/buyer/deckData/pub__l1";
+  const ok = () => ({ values: { note: "Ma réponse" }, changed: ["note"], updatedAt: serverTimestamp() });
+
+  it("le propriétaire écrit et relit ses saisies, personne d'autre", async () => {
+    const db = user("buyer");
+    await assertSucceeds(setDoc(doc(db, path), ok()));
+    await assertSucceeds(getDoc(doc(db, path)));
+    await assertSucceeds(getDoc(doc(adminDb(), path)));
+    await assertFails(getDoc(doc(user("other"), path)));
+    await assertFails(setDoc(doc(user("other"), path), ok()));
+    await assertFails(setDoc(doc(anon(), path), ok()));
+  });
+
+  it("compte suspendu : écriture refusée", async () => {
+    await assertFails(setDoc(doc(user("buyer", { banned: true }), path), ok()));
+  });
+
+  it("identifiant de document {courseId}__{lessonId} obligatoire", async () => {
+    await assertFails(setDoc(doc(user("buyer"), "users/buyer/deckData/pub"), ok()));
+    await assertFails(setDoc(doc(user("buyer"), "users/buyer/deckData/pub__l1__x.y"), ok()));
+  });
+
+  it("schéma strict : champs, updatedAt serveur, clés déclarées dans changed", async () => {
+    const db = user("buyer");
+    await assertFails(setDoc(doc(db, path), { ...ok(), extra: true }));
+    await assertFails(setDoc(doc(db, path), { ...ok(), updatedAt: Timestamp.fromMillis(0) }));
+    await assertFails(setDoc(doc(db, path), { ...ok(), changed: [] }));
+    // Clé écrite mais non déclarée.
+    await assertFails(setDoc(doc(db, path), { values: { note: "a", autre: "b" }, changed: ["note"], updatedAt: serverTimestamp() }));
+    // Valeur non textuelle.
+    await assertFails(setDoc(doc(db, path), { values: { note: 42 }, changed: ["note"], updatedAt: serverTimestamp() }));
+  });
+
+  it("valeurs ≤ 5000 caractères", async () => {
+    const db = user("buyer");
+    await assertSucceeds(setDoc(doc(db, path), { values: { note: "x".repeat(5000) }, changed: ["note"], updatedAt: serverTimestamp() }));
+    await assertFails(
+      setDoc(doc(db, path), { values: { note: "x".repeat(5001) }, changed: ["note"], updatedAt: serverTimestamp() }, { merge: true }),
+    );
+  });
+
+  it("mise à jour : seules les clés de changed peuvent bouger, chacune validée", async () => {
+    const db = user("buyer");
+    await assertSucceeds(setDoc(doc(db, path), ok()));
+    await assertSucceeds(setDoc(doc(db, path), { values: { "sh:0:1": "12" }, changed: ["sh:0:1"], updatedAt: serverTimestamp() }, { merge: true }));
+    // Modifie « note » sans la déclarer.
+    await assertFails(
+      setDoc(doc(db, path), { values: { note: "piraté", "sh:0:2": "1" }, changed: ["sh:0:2"], updatedAt: serverTimestamp() }, { merge: true }),
+    );
+    // Plusieurs clés déclarées, l'une trop longue.
+    await assertFails(
+      setDoc(
+        doc(db, path),
+        { values: { a: "1", b: "y".repeat(5001) }, changed: ["a", "b"], updatedAt: serverTimestamp() },
+        { merge: true },
+      ),
+    );
+  });
+
+  it("au plus 200 clés et 10 clés modifiées par écriture", async () => {
+    const db = user("buyer");
+    const many = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`k${i}`, "v"]));
+    await assertFails(setDoc(doc(db, path), { values: many, changed: Object.keys(many), updatedAt: serverTimestamp() }));
+    const full = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`k${i}`, "v"]));
+    await seed({ [path]: { values: full, changed: ["k0"], updatedAt: Timestamp.now() } });
+    await assertFails(setDoc(doc(db, path), { values: { extra: "v" }, changed: ["extra"], updatedAt: serverTimestamp() }, { merge: true }));
+    await assertSucceeds(setDoc(doc(db, path), { values: { k1: "w" }, changed: ["k1"], updatedAt: serverTimestamp() }, { merge: true }));
+  });
+});
