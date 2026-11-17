@@ -1,18 +1,24 @@
 /**
- * Pied de page du site public : promesse, maillage interne vers chaque métier et formation (SEO),
+ * Pied de page du site public : promesse, maillage interne vers chaque pôle, formation et ressource (SEO),
  * liens légaux et gestion des cookies.
  */
 import { BRAND } from "@shared/brand";
-import { COURSES, METIERS } from "@shared/catalog";
+import { COURSES, DOMAINS } from "@shared/catalog";
 import { Mail } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Logo } from "~/components/marketing/Logo";
 import { useConsent } from "~/lib/consent";
+import { useMarketingShell } from "~/lib/marketing-data";
+
+const THEMES = [
+  ...DOMAINS.map((d) => ({ to: d.path, label: d.name })),
+  { to: "/ressources", label: "Articles de fond" },
+  { to: "/ressources/glossaire", label: "Glossaire" },
+];
 
 const RESOURCES = [
   { to: "/formations", label: "Toutes les formations" },
-  { to: "/metiers", label: "Tous les métiers" },
   { to: "/tarifs", label: "Tarifs & abonnement" },
   { to: "/forum", label: "Forum d'entraide" },
   { to: "/faq", label: "Questions fréquentes" },
@@ -40,6 +46,7 @@ const linkClass = "text-ink-300 transition-colors hover:text-white";
 export function SiteFooter() {
   const { openPreferences } = useConsent();
   const year = new Date().getFullYear();
+  const courses = useMarketingShell()?.courses ?? COURSES;
 
   return (
     <footer className="border-t border-white/10 bg-ink-950 text-ink-300" aria-labelledby="footer-title">
@@ -53,7 +60,7 @@ export function SiteFooter() {
               <Logo />
             </Link>
             <p className="mt-5 text-sm leading-relaxed text-ink-300">
-              Des formations en ligne concrètes pour entrer et réussir dans les métiers de la finance : vidéos courtes, cas pratiques,
+              Des formations en ligne précises et à jour aux risques bancaires, à la conformité et à la finance durable : vidéos courtes, cas pratiques,
               quiz corrigés et un forum d'entraide entre apprenants.
             </p>
             <a href={`mailto:${BRAND.supportEmail}`} className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-ink-100 hover:text-white">
@@ -64,7 +71,7 @@ export function SiteFooter() {
 
           <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-3">
             <FooterColumn title="Formations">
-              {COURSES.map((c) => (
+              {courses.map((c) => (
                 <li key={c.slug}>
                   <Link to={`/formations/${c.slug}`} className={linkClass}>
                     {c.title.split(" : ")[0]}
@@ -72,16 +79,16 @@ export function SiteFooter() {
                 </li>
               ))}
             </FooterColumn>
-            <FooterColumn title="Métiers de la finance">
-              {METIERS.map((m) => (
-                <li key={m.slug}>
-                  <Link to={`/metiers/${m.slug}`} className={linkClass}>
-                    Devenir {m.name.charAt(0).toLowerCase() + m.name.slice(1)}
+            <FooterColumn title="Pôles & ressources">
+              {THEMES.map((l) => (
+                <li key={l.to}>
+                  <Link to={l.to} className={linkClass}>
+                    {l.label}
                   </Link>
                 </li>
               ))}
             </FooterColumn>
-            <FooterColumn title="Ressources">
+            <FooterColumn title="Plateforme">
               {RESOURCES.map((l) => (
                 <li key={l.to}>
                   <Link to={l.to} className={linkClass}>
@@ -116,7 +123,7 @@ export function SiteFooter() {
         </div>
         <p className="mt-6 max-w-3xl text-xs leading-relaxed text-ink-500">
           Les contenus de {BRAND.name} sont proposés à des fins pédagogiques. Ils ne constituent ni un conseil en investissement, ni un
-          conseil fiscal ou juridique personnalisé. Les salaires mentionnés sont des fourchettes indicatives.
+          conseil juridique ou réglementaire personnalisé. Référez-vous aux textes officiels et aux positions de votre autorité de supervision.
         </p>
       </div>
     </footer>

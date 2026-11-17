@@ -1,5 +1,10 @@
-import { Link } from "react-router";
+import { data, Link } from "react-router";
 import { privateMeta } from "~/lib/seo";
+
+/** Vrai statut HTTP 404 (rendu serveur) : indispensable pour que les moteurs n'indexent pas des « soft 404 ». */
+export function loader() {
+  return data(null, { status: 404 });
+}
 
 export const meta = () => privateMeta("Page introuvable");
 

@@ -1,4 +1,5 @@
-import { COURSES, GLOBAL_FAQ, LEVEL_LABELS, formatMinutes, videoMinutes } from "@shared/catalog";
+import { GLOBAL_FAQ, LEVEL_LABELS, formatMinutes } from "@shared/catalog";
+import { courseStats, useMarketingShell } from "~/lib/marketing-data";
 import { Check, CreditCard, Lock, Minus, Receipt, RefreshCw } from "lucide-react";
 import { Link } from "react-router";
 import type { Route } from "./+types/pricing";
@@ -52,6 +53,7 @@ function Cell({ v }: { v: boolean | string }) {
 
 export default function Pricing() {
   const prices = usePrices();
+  const courses = useMarketingShell()?.courses ?? [];
   return (
     <main>
       <PageHero
@@ -106,7 +108,7 @@ export default function Pricing() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink-100">
-                {COURSES.map((c) => (
+                {courses.map((c) => (
                   <tr key={c.slug} className="hover:bg-ink-50/50">
                     <th scope="row" className="px-5 py-4 font-semibold text-ink-950">
                       <Link to={`/formations/${c.slug}`} className="hover:text-brand-700 hover:underline">
@@ -114,7 +116,7 @@ export default function Pricing() {
                       </Link>
                     </th>
                     <td className="px-5 py-4 text-ink-600">{LEVEL_LABELS[c.level]}</td>
-                    <td className="px-5 py-4 text-ink-600">{formatMinutes(videoMinutes(c))}</td>
+                    <td className="px-5 py-4 text-ink-600">{formatMinutes(courseStats(c).videoMin)}</td>
                     <td className="px-5 py-4 text-right font-semibold tabular-nums text-ink-950">{eur(prices.course(c.slug))}</td>
                     <td className="px-5 py-4 text-right">
                       <Link
@@ -170,7 +172,7 @@ export default function Pricing() {
             </table>
           </div>
           <p className="mx-auto mt-6 max-w-3xl text-center text-ink-600">
-            <strong className="text-ink-900">Notre conseil :</strong> si vous visez un seul métier et une formation précise, l'achat à l'unité
+            <strong className="text-ink-900">Notre conseil :</strong> si votre besoin porte sur un sujet précis (LCB-FT, IFRS 9, DORA…), l'achat à l'unité
             suffit. Dès que vous envisagez deux formations ou plus, l'Accès total est plus avantageux.
           </p>
         </div>

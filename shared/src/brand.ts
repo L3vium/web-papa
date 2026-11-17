@@ -5,7 +5,7 @@
 export const BRAND = {
   name: "FinanceCampus",
   legalName: "FinanceCampus SAS",
-  tagline: "La formation qui vous fait entrer dans les métiers de la finance",
+  tagline: "Formations en ligne aux risques bancaires, à la conformité et à la finance durable",
   domain: "financecampus.fr",
   url: "https://financecampus.fr",
   supportEmail: "contact@financecampus.fr",

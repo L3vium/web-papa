@@ -1,8 +1,9 @@
 /**
  * Les deux offres côte à côte : achat à l'unité vs abonnement « Accès total » (mensuel / annuel).
- * Prix pré-rendus depuis les valeurs par défaut, puis mis à jour avec Firestore côté client.
+ * Prix lus côté serveur (products/ dans Firestore) par le gabarit marketing, repli sur les valeurs par défaut.
  */
 import { COURSES } from "@shared/catalog";
+import { useMarketingShell } from "~/lib/marketing-data";
 import { ArrowRight, Check, Sparkles } from "lucide-react";
 import { useId, useState } from "react";
 import { Link } from "react-router";
@@ -46,8 +47,9 @@ export function PricingPlans({ headingLevel = "h3" }: { headingLevel?: "h2" | "h
   const prices = usePrices();
   const [billing, setBilling] = useState<Billing>("yearly");
   const savings = yearlySavings(prices.monthly, prices.yearly);
-  const minCourse = Math.min(...COURSES.map((c) => prices.course(c.slug)));
-  const catalogValue = COURSES.reduce((n, c) => n + prices.course(c.slug), 0);
+  const courses = useMarketingShell()?.courses ?? COURSES;
+  const minCourse = Math.min(...courses.map((c) => prices.course(c.slug)));
+  const catalogValue = courses.reduce((n, c) => n + prices.course(c.slug), 0);
   const H = headingLevel;
   const subId = billing === "monthly" ? PRODUCT_IDS.monthly : PRODUCT_IDS.yearly;
   const compareAt = prices.compareAt(subId);
@@ -60,7 +62,7 @@ export function PricingPlans({ headingLevel = "h3" }: { headingLevel?: "h2" | "h
         {/* Achat à l'unité */}
         <div className="flex flex-col rounded-2xl bg-white p-7 ring-1 ring-ink-200 sm:p-8">
           <H className="font-display text-2xl font-semibold text-ink-950">Formation à l'unité</H>
-          <p className="mt-2 text-sm text-ink-600">Vous visez un métier précis ? Achetez uniquement la formation dont vous avez besoin.</p>
+          <p className="mt-2 text-sm text-ink-600">Un besoin ciblé (LCB-FT, IFRS 9, DORA…) ? Achetez uniquement la formation dont vous avez besoin.</p>
           <p className="mt-6 flex items-baseline gap-2">
             <span className="text-sm text-ink-500">dès</span>
             <span className="font-display text-4xl font-semibold tracking-tight text-ink-950">{eur(minCourse)}</span>
@@ -119,7 +121,7 @@ export function PricingPlans({ headingLevel = "h3" }: { headingLevel?: "h2" | "h
               </>
             )}
             <p className="mt-3 text-xs text-ink-400">
-              Valeur des {COURSES.length} formations à l'unité : <s>{eur(catalogValue)}</s>
+              Valeur des {courses.length} formations à l'unité : <s>{eur(catalogValue)}</s>
             </p>
           </div>
 

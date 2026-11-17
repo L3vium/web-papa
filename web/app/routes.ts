@@ -10,8 +10,14 @@ export default [
     index("routes/marketing/home.tsx"),
     route("formations", "routes/marketing/courses.tsx"),
     route("formations/:slug", "routes/marketing/course.tsx"),
-    route("metiers", "routes/marketing/metiers.tsx"),
-    route("metiers/:slug", "routes/marketing/metier.tsx"),
+    // Phase 8 — SEO : pages piliers (silos) + ressources (longue traîne). Les pages « métiers » sont retirées
+    // (redirections 301 dans firebase.json).
+    route("risques-bancaires", "routes/marketing/pillar.tsx", { id: "pillar-risques" }),
+    route("conformite-bancaire", "routes/marketing/pillar.tsx", { id: "pillar-conformite" }),
+    route("rse-finance-durable", "routes/marketing/pillar.tsx", { id: "pillar-rse" }),
+    route("ressources", "routes/marketing/resources.tsx"),
+    route("ressources/glossaire", "routes/marketing/glossary.tsx"),
+    route("ressources/:slug", "routes/marketing/article.tsx"),
     route("tarifs", "routes/marketing/pricing.tsx"),
     route("faq", "routes/marketing/faq.tsx"),
     route("a-propos", "routes/marketing/about.tsx"),
@@ -20,6 +26,8 @@ export default [
     route("confidentialite", "routes/marketing/privacy.tsx"),
     route("cookies", "routes/marketing/cookies.tsx"),
 
+    // Phase 8 — SEO : authentification et forum restent rendus côté client (gabarit client-only, non réindenté).
+    layout("routes/client-only.tsx", { id: "client-only-public" }, [
     // ── Authentification ──
     route("connexion", "routes/auth/login.tsx"),
     route("inscription", "routes/auth/signup.tsx"),
@@ -34,8 +42,11 @@ export default [
       route("t/:threadId", "routes/forum/thread.tsx"),
       route("nouveau", "routes/forum/new-thread.tsx"),
     ]),
+    ]), // Phase 8 — SEO : fin du gabarit client-only-public
   ]),
 
+  // Phase 8 — SEO : espace membre et administration rendus côté client uniquement (gabarit client-only, non réindenté).
+  layout("routes/client-only.tsx", { id: "client-only-private" }, [
   // ── Espace membre (SPA, connexion requise) ──
   layout("routes/app/layout.tsx", [
     ...prefix("app", [
@@ -70,6 +81,7 @@ export default [
       route("connecteur-mcp/autoriser", "routes/admin/mcp-authorize.tsx"),
     ]),
   ]),
+  ]), // Phase 8 — SEO : fin du gabarit client-only-private
 
   // Phase 3 — exercices : vérification publique des attestations (non indexée, mise en page d'impression).
   route("attestation/:id", "routes/certificate.tsx"),

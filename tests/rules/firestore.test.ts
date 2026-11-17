@@ -335,3 +335,54 @@ describe("saisies apprenant dans un support (deckData)", () => {
     await assertSucceeds(setDoc(doc(db, path), { values: { k1: "w" }, changed: ["k1"], updatedAt: serverTimestamp() }, { merge: true }));
   });
 });
+
+// Phase 8 — SEO : textes marketing éditables (courseMarketing/{slug}, pages/{pageId}).
+describe("pages marketing éditables", () => {
+  const adminNoMfa = () => user("admin2", { admin: true });
+  const override = {
+    promise: "Une promesse claire.",
+    outcomes: ["Calculer un LCR"],
+    faq: [{ q: "Question ?", a: "Réponse." }],
+    metaTitle: "Formation LCB-FT",
+    metaDescription: "Description courte.",
+    updatedAt: serverTimestamp(),
+    updatedBy: "admin",
+  };
+
+  it("lecture publique de la partie publiée, brouillons réservés à l'admin", async () => {
+    await seed({
+      "courseMarketing/pub": { promise: "x" },
+      "courseMarketing/pub/drafts/current": { promise: "brouillon" },
+      "pages/home": { fields: { heroTitle: "Titre" } },
+      "pages/home/drafts/current": { fields: { heroTitle: "Brouillon" } },
+    });
+    await assertSucceeds(getDoc(doc(anon(), "courseMarketing/pub")));
+    await assertSucceeds(getDoc(doc(anon(), "pages/home")));
+    await assertFails(getDoc(doc(anon(), "courseMarketing/pub/drafts/current")));
+    await assertFails(getDoc(doc(user("member", { member: true }), "pages/home/drafts/current")));
+    await assertSucceeds(getDoc(doc(adminDb(), "pages/home/drafts/current")));
+  });
+
+  it("courseMarketing : écriture admin + MFA uniquement, schéma strict", async () => {
+    await assertFails(setDoc(doc(anon(), "courseMarketing/pub"), override));
+    await assertFails(setDoc(doc(user("member", { member: true }), "courseMarketing/pub"), override));
+    await assertFails(setDoc(doc(adminNoMfa(), "courseMarketing/pub"), override));
+    await assertSucceeds(setDoc(doc(adminDb(), "courseMarketing/pub"), override));
+    await assertFails(setDoc(doc(adminDb(), "courseMarketing/pub"), { ...override, price: 1 }));
+    await assertFails(setDoc(doc(adminDb(), "courseMarketing/pub"), { ...override, metaTitle: "x".repeat(71) }));
+    await assertFails(setDoc(doc(adminDb(), "courseMarketing/pub"), { ...override, outcomes: "pas une liste" }));
+    await assertFails(setDoc(doc(adminDb(), "courseMarketing/pub"), { ...override, outcomes: Array.from({ length: 21 }, (_, i) => `o${i}`) }));
+    await assertFails(setDoc(doc(adminDb(), "courseMarketing/Slug_Invalide"), override));
+  });
+
+  it("pages : écriture admin + MFA uniquement, champs en map bornée", async () => {
+    const page = { fields: { heroTitle: "Titre", heroLead: "Chapeau" }, updatedAt: serverTimestamp() };
+    await assertFails(setDoc(doc(anon(), "pages/home"), page));
+    await assertFails(setDoc(doc(adminNoMfa(), "pages/home"), page));
+    await assertSucceeds(setDoc(doc(adminDb(), "pages/home"), page));
+    await assertFails(setDoc(doc(adminDb(), "pages/home"), { ...page, html: "<script>" }));
+    await assertFails(setDoc(doc(adminDb(), "pages/home"), { fields: "texte" }));
+    await assertFails(setDoc(doc(adminDb(), "pages/home"), { fields: Object.fromEntries(Array.from({ length: 201 }, (_, i) => [`k${i}`, "v"])) }));
+    await assertFails(setDoc(doc(adminDb(), "pages/Accueil!"), page));
+  });
+});

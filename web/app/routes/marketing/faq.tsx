@@ -14,10 +14,10 @@ const CRUMBS = [
 
 /** Regroupement thématique (indices dans GLOBAL_FAQ). Toute question non classée tombe dans « Autres questions ». */
 const GROUPS: { id: string; title: string; indexes: number[] }[] = [
-  { id: "formations", title: "Les formations", indexes: [0, 5, 6, 13] },
+  { id: "formations", title: "Les formations", indexes: [0, 5, 6, 7, 13] },
   { id: "tarifs", title: "Tarifs et paiement", indexes: [2, 1, 9, 10, 11, 12] },
   { id: "abonnement", title: "Abonnement, résiliation et remboursement", indexes: [3, 4] },
-  { id: "communaute", title: "Communauté et support", indexes: [7, 8] },
+  { id: "communaute", title: "Communauté et support", indexes: [8] },
 ];
 
 const grouped = (() => {

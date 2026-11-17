@@ -1,136 +1,122 @@
-import { BRAND } from "@shared/brand";
-import {
-  LEVEL_LABELS,
-  coursesForMetier,
-  countLessons,
-  formatMinutes,
-  freePreviewLessons,
-  getCourse,
-  metiersForCourse,
-  totalLessons,
-  totalMinutes,
-  videoMinutes,
-  type CourseMarketing,
-} from "@shared/catalog";
+/**
+ * Fiche formation (rendu serveur) — structure inspirée des grandes plateformes de cours en ligne :
+ * en-tête, « ce que vous allez apprendre », programme, prérequis, description, formateur, avis, FAQ,
+ * carte d'achat collante (desktop) et barre d'achat (mobile).
+ *
+ * Données : loadCoursePage (Firestore : statut, programme publié, notes, surcharges courseMarketing/{slug},
+ * avis courses/{slug}/reviews) avec repli sur le catalogue éditorial.
+ */
+import { getDomain, LEVEL_LABELS, formatMinutes } from "@shared/catalog";
+import { isPurchasableCourse } from "@shared/models";
 import {
   ArrowRight,
+  BookOpenText,
+  CalendarClock,
   Check,
   CirclePlay,
   Clock,
   CreditCard,
-  FileSpreadsheet,
+  FileText,
   Infinity as InfinityIcon,
   ListChecks,
   Lock,
   MessagesSquare,
+  Star,
   Target,
   UserRound,
 } from "lucide-react";
-import { Link, useParams } from "react-router";
+import { data, Link } from "react-router";
 import type { Route } from "./+types/course";
-import { CourseCard, METIER_ICONS } from "~/components/marketing/cards";
+import { CourseCard, RatingInline } from "~/components/marketing/cards";
 import { Curriculum } from "~/components/marketing/Curriculum";
 import { eur, usePrices } from "~/components/marketing/prices";
-import { Breadcrumbs, DarkBackdrop, Eyebrow, FaqList, SectionHeading } from "~/components/marketing/primitives";
-import { RiskReversal } from "~/components/marketing/sections";
-import { Badge, ButtonLink, buttonClass } from "~/components/ui";
+import { Breadcrumbs, DarkBackdrop, FaqList, SectionHeading } from "~/components/marketing/primitives";
+import { InstructorSection, RiskReversal } from "~/components/marketing/sections";
+import { Badge, buttonClass, cx } from "~/components/ui";
+import { ARTICLES } from "~/content/articles";
 import { PRODUCT_IDS, checkoutPath } from "~/content/pricing";
-import { absoluteUrl, breadcrumbJsonLd, faqJsonLd, seo } from "~/lib/seo";
+import { courseStats, formatRating, useMarketingShell, type PublicCourse, type PublicReview } from "~/lib/marketing-data";
+import { loadCoursePage, loadShell } from "~/lib/marketing.server";
+import { breadcrumbJsonLd, courseJsonLd, faqJsonLd, seo } from "~/lib/seo";
 
-const isoDuration = (min: number) => `PT${Math.floor(min / 60)}H${min % 60}M`;
+export async function loader({ params }: Route.LoaderArgs) {
+  const [page, shell] = await Promise.all([loadCoursePage(params.slug), loadShell()]);
+  if (!page) throw data(null, { status: 404 });
+  const { course } = page;
+  const priceEur = shell.prices.course[course.slug] ?? course.priceEur;
+  return { ...page, priceEur };
+}
 
-const crumbsFor = (c: CourseMarketing) => [
-  { name: "Accueil", path: "/" },
-  { name: "Formations", path: "/formations" },
-  { name: c.title, path: `/formations/${c.slug}` },
-];
+const crumbsFor = (c: PublicCourse) => {
+  const d = getDomain(c.domain);
+  return [
+    { name: "Accueil", path: "/" },
+    { name: d.name, path: d.path },
+    { name: c.title, path: `/formations/${c.slug}` },
+  ];
+};
 
-export const meta: Route.MetaFunction = ({ params }) => {
-  const c = getCourse(params.slug ?? "");
-  if (!c) {
+export const meta: Route.MetaFunction = ({ loaderData }) => {
+  if (!loaderData) {
     return seo({ title: "Formation introuvable", description: "Cette formation n'existe pas ou n'est plus proposée.", path: "/formations", noindex: true });
   }
-  const url = absoluteUrl(`/formations/${c.slug}`);
+  const { course: c, priceEur } = loaderData;
+  const listed = c.status === "published";
   return seo({
     title: c.metaTitle,
     description: c.metaDescription,
     path: `/formations/${c.slug}`,
     type: "product",
+    noindex: !listed,
     jsonLd: [
-      {
-        "@context": "https://schema.org",
-        "@type": "Course",
-        name: c.title,
-        description: c.metaDescription,
-        url,
-        inLanguage: "fr",
-        educationalLevel: LEVEL_LABELS[c.level],
-        teaches: c.outcomes,
-        timeRequired: isoDuration(totalMinutes(c)),
-        provider: { "@type": "EducationalOrganization", name: BRAND.name, sameAs: BRAND.url },
-        hasCourseInstance: {
-          "@type": "CourseInstance",
-          courseMode: "online",
-          inLanguage: "fr",
-          courseWorkload: isoDuration(totalMinutes(c)),
-        },
-        offers: {
-          "@type": "Offer",
-          category: "Paid",
-          price: c.priceEur,
-          priceCurrency: "EUR",
-          availability: "https://schema.org/InStock",
-          url,
-        },
-      },
+      ...courseJsonLd({ course: c, priceEur, purchasable: isPurchasableCourse(c), totalMin: courseStats(c).totalMin }),
       breadcrumbJsonLd(crumbsFor(c)),
       faqJsonLd(c.faq),
     ],
   });
 };
 
-function NotFound() {
-  return (
-    <main className="container-page flex min-h-[60vh] flex-col items-center justify-center gap-4 py-24 text-center">
-      <p className="font-display text-6xl font-semibold text-brand-600">404</p>
-      <h1 className="font-display text-3xl font-semibold">Formation introuvable</h1>
-      <p className="text-ink-600">Cette formation n'existe pas ou n'est plus proposée.</p>
-      <ButtonLink to="/formations" variant="dark">
-        Voir toutes les formations
-      </ButtonLink>
-    </main>
-  );
-}
+const dateFr = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { month: "long", year: "numeric", timeZone: "Europe/Paris" });
 
-function PriceCard({ course, price, monthly }: { course: CourseMarketing; price: number; monthly: number }) {
+/* ───────────── Carte d'achat ───────────── */
+
+function BuyBox({ course, price, compareAt, monthly }: { course: PublicCourse; price: number; compareAt?: number; monthly: number }) {
+  const stats = courseStats(course);
+  const productId = PRODUCT_IDS.course(course.slug);
   return (
     <div className="rounded-2xl bg-white p-6 shadow-xl ring-1 ring-ink-100">
       <p className="text-sm font-medium text-ink-500">Accès à la formation</p>
-      <p className="mt-1 font-display text-4xl font-semibold tracking-tight text-ink-950">{eur(price)}</p>
+      <p className="mt-1 flex items-baseline gap-3">
+        <span className="font-display text-4xl font-semibold tracking-tight text-ink-950">{eur(price)}</span>
+        {compareAt && compareAt > price && <s className="text-lg text-ink-400">{eur(compareAt)}</s>}
+      </p>
       <p className="mt-1 text-sm text-ink-500">Paiement unique TTC · ou en 3x/4x avec Klarna</p>
-      <Link to={checkoutPath(PRODUCT_IDS.course(course.slug))} className={buttonClass("primary", "lg", "mt-6 w-full")}>
+      <Link to={checkoutPath(productId)} className={buttonClass("primary", "lg", "mt-6 w-full")}>
         Acheter la formation
         <ArrowRight aria-hidden className="size-4" />
       </Link>
       <Link to="/inscription" className={buttonClass("secondary", "md", "mt-3 w-full")}>
-        Essayer gratuitement
+        Essayer les leçons gratuites
       </Link>
-      <ul className="mt-6 space-y-2.5 text-sm text-ink-700">
+      <p className="mt-5 text-sm font-semibold text-ink-900">Cette formation comprend :</p>
+      <ul className="mt-3 space-y-2.5 text-sm text-ink-700">
         {[
-          { icon: Clock, t: `${formatMinutes(videoMinutes(course))} de vidéo, ${totalLessons(course)} leçons` },
-          { icon: ListChecks, t: `${countLessons(course, "quiz")} quiz corrigés et expliqués` },
-          { icon: FileSpreadsheet, t: "Fichiers, fiches et modèles téléchargeables" },
+          stats.videoMin > 0 && { icon: Clock, t: `${formatMinutes(stats.videoMin)} de vidéo · ${stats.lessons} leçons` },
+          stats.quizzes > 0 && { icon: ListChecks, t: `${stats.quizzes} quiz corrigés et expliqués` },
+          { icon: FileText, t: "Fiches, modèles et check-lists téléchargeables" },
           { icon: MessagesSquare, t: "Accès au forum d'entraide" },
-          { icon: InfinityIcon, t: "Accès durable et mises à jour incluses" },
-        ].map(({ icon: Icon, t }) => (
-          <li key={t} className="flex gap-2.5">
-            <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-600" />
-            {t}
-          </li>
-        ))}
+          { icon: InfinityIcon, t: "Accès durable et mises à jour réglementaires incluses" },
+        ]
+          .filter((x): x is { icon: typeof Clock; t: string } => Boolean(x))
+          .map(({ icon: Icon, t }) => (
+            <li key={t} className="flex gap-2.5">
+              <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-600" />
+              {t}
+            </li>
+          ))}
       </ul>
       <div className="mt-6 rounded-xl bg-ink-50 p-4 text-sm">
-        <p className="font-semibold text-ink-900">Envie de plusieurs formations ?</p>
+        <p className="font-semibold text-ink-900">Plusieurs sujets à couvrir ?</p>
         <p className="mt-1 text-ink-600">
           Tout le catalogue avec l'Accès total, dès {eur(monthly)}/mois, sans engagement.{" "}
           <Link to="/tarifs" className="font-semibold text-brand-700 hover:underline">
@@ -146,16 +132,91 @@ function PriceCard({ course, price, monthly }: { course: CourseMarketing; price:
   );
 }
 
-export default function CoursePage() {
-  const { slug = "" } = useParams();
-  const course = getCourse(slug);
-  const prices = usePrices();
-  if (!course) return <NotFound />;
+function ArchivedBox({ course }: { course: PublicCourse }) {
+  const d = getDomain(course.domain);
+  return (
+    <div className="rounded-2xl bg-white p-6 shadow-xl ring-1 ring-ink-100">
+      <p className="font-semibold text-ink-950">Formation retirée de la vente</p>
+      <p className="mt-2 text-sm leading-relaxed text-ink-600">
+        Les personnes qui l'ont achetée conservent leur accès depuis leur espace. Découvrez les formations actuelles du pôle {d.name.toLowerCase()}.
+      </p>
+      <Link to={d.path} className={buttonClass("primary", "md", "mt-5 w-full")}>
+        Voir le pôle {d.shortName}
+      </Link>
+    </div>
+  );
+}
 
-  const price = prices.course(course.slug);
-  const metiers = metiersForCourse(course.slug);
-  const previews = freePreviewLessons(course);
-  const related = [...new Set(metiers.flatMap((m) => coursesForMetier(m.slug)))].filter((c) => c.slug !== course.slug).slice(0, 3);
+/* ───────────── Avis ───────────── */
+
+function Stars({ value }: { value: number }) {
+  return (
+    <span className="inline-flex" aria-hidden>
+      {[1, 2, 3, 4, 5].map((i) => (
+        <Star key={i} className={cx("size-4", i <= Math.round(value) ? "fill-gold-400 text-gold-400" : "text-ink-200")} />
+      ))}
+    </span>
+  );
+}
+
+function Reviews({ course, reviews }: { course: PublicCourse; reviews: PublicReview[] }) {
+  if (!(course.ratingCount && course.ratingCount >= 1) && reviews.length === 0) return null;
+  return (
+    <section aria-labelledby="avis-titre">
+      <h2 id="avis-titre" className="font-display text-2xl font-semibold text-ink-950 sm:text-3xl">
+        Avis des apprenants
+      </h2>
+      {course.ratingCount && course.ratingAvg ? (
+        <p className="mt-3 flex items-center gap-3">
+          <span className="font-display text-4xl font-semibold text-ink-950">{formatRating(course.ratingAvg)}</span>
+          <span>
+            <Stars value={course.ratingAvg} />
+            <span className="block text-sm text-ink-500">
+              {course.ratingCount} avis d'acheteurs vérifiés
+              <span className="sr-only"> — note moyenne {formatRating(course.ratingAvg)} sur 5</span>
+            </span>
+          </span>
+        </p>
+      ) : null}
+      {reviews.length > 0 && (
+        <ul className="mt-6 grid gap-4 md:grid-cols-2">
+          {reviews.map((r) => (
+            <li key={r.id}>
+              <figure className="h-full rounded-2xl p-5 ring-1 ring-ink-100">
+                <div className="flex items-center justify-between gap-3">
+                  <Stars value={r.rating} />
+                  <span className="sr-only">Note : {r.rating} sur 5</span>
+                  {r.createdAt && (
+                    <time dateTime={r.createdAt} className="text-xs text-ink-500">
+                      {dateFr(r.createdAt)}
+                    </time>
+                  )}
+                </div>
+                <blockquote className="mt-3 leading-relaxed text-ink-800">{r.text}</blockquote>
+                <figcaption className="mt-3 text-sm font-semibold text-ink-900">{r.author}</figcaption>
+              </figure>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/* ───────────── Page ───────────── */
+
+export default function CoursePage({ loaderData }: Route.ComponentProps) {
+  const { course, reviews, priceEur } = loaderData;
+  const prices = usePrices();
+  const shell = useMarketingShell();
+  const domain = getDomain(course.domain);
+  const stats = courseStats(course);
+  const previews = course.curriculum.flatMap((m) => m.lessons.filter((l) => l.freePreview));
+  const purchasable = isPurchasableCourse(course);
+  const compareAt = prices.compareAt(PRODUCT_IDS.course(course.slug));
+  const monthly = Math.min(prices.monthly, prices.yearly / 12);
+  const related = (shell?.courses ?? []).filter((c) => c.slug !== course.slug && c.domain === course.domain).slice(0, 3);
+  const articles = ARTICLES.filter((a) => a.courseSlugs.includes(course.slug)).slice(0, 3);
 
   return (
     <main className="pb-24 lg:pb-0">
@@ -166,10 +227,10 @@ export default function CoursePage() {
           <Breadcrumbs items={crumbsFor(course)} dark />
           <div className="mt-8 max-w-2xl lg:max-w-[calc(100%-26rem)]">
             <div className="flex flex-wrap gap-2">
+              <Badge tone="gold">{domain.name}</Badge>
               <Badge tone="dark" className="bg-white/10 ring-1 ring-white/15">
                 {LEVEL_LABELS[course.level]}
               </Badge>
-              {course.transversal && <Badge tone="gold">Socle commun à tous les métiers</Badge>}
               {previews.length > 0 && (
                 <Badge tone="brand">
                   {previews.length} leçon{previews.length > 1 ? "s" : ""} en aperçu gratuit
@@ -178,170 +239,221 @@ export default function CoursePage() {
             </div>
             <h1 className="mt-5 font-display text-4xl font-semibold tracking-tight sm:text-5xl">{course.title}</h1>
             <p className="mt-5 text-lg leading-relaxed text-ink-200">{course.subtitle}</p>
-            <ul className="mt-7 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-300">
-              <li className="flex items-center gap-2">
-                <Clock aria-hidden className="size-4 text-gold-400" />
-                {formatMinutes(videoMinutes(course))} de vidéo
-              </li>
-              <li className="flex items-center gap-2">
-                <CirclePlay aria-hidden className="size-4 text-gold-400" />
-                {course.curriculum.length} modules · {totalLessons(course)} leçons
-              </li>
-              <li className="flex items-center gap-2">
-                <ListChecks aria-hidden className="size-4 text-gold-400" />
-                {countLessons(course, "quiz")} quiz
-              </li>
-              <li className="flex items-center gap-2">
-                <MessagesSquare aria-hidden className="size-4 text-gold-400" />
-                Forum d'entraide inclus
-              </li>
+            {course.ratingCount && course.ratingAvg ? (
+              <p className="mt-4">
+                <RatingInline avg={course.ratingAvg} count={course.ratingCount} dark />
+              </p>
+            ) : null}
+            <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-300">
+              {stats.videoMin > 0 && (
+                <li className="flex items-center gap-2">
+                  <Clock aria-hidden className="size-4 text-gold-400" />
+                  {formatMinutes(stats.videoMin)} de vidéo
+                </li>
+              )}
+              {course.curriculum.length > 0 && (
+                <li className="flex items-center gap-2">
+                  <CirclePlay aria-hidden className="size-4 text-gold-400" />
+                  {course.curriculum.length} modules · {stats.lessons} leçons
+                </li>
+              )}
+              {stats.quizzes > 0 && (
+                <li className="flex items-center gap-2">
+                  <ListChecks aria-hidden className="size-4 text-gold-400" />
+                  {stats.quizzes} quiz
+                </li>
+              )}
+              {course.updatedAt && (
+                <li className="flex items-center gap-2">
+                  <CalendarClock aria-hidden className="size-4 text-gold-400" />
+                  Mise à jour : <time dateTime={course.updatedAt}>{dateFr(course.updatedAt)}</time>
+                </li>
+              )}
             </ul>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row lg:hidden">
-              <Link to={checkoutPath(PRODUCT_IDS.course(course.slug))} className={buttonClass("primary", "lg")}>
-                Acheter · {eur(price)}
-              </Link>
-              <Link to="/inscription" className={buttonClass("secondary", "lg", "bg-white/5 text-white ring-white/20 hover:bg-white/10")}>
-                Essayer gratuitement
-              </Link>
-            </div>
+            {course.competencies.length > 0 && (
+              <div className="mt-6">
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-400">Compétences évaluées</p>
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {course.competencies.map((c) => (
+                    <li key={c} className="rounded-full bg-white/[0.06] px-3 py-1 text-xs font-medium text-ink-100 ring-1 ring-white/10">
+                      {c}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {course.status === "archived" && (
+              <p className="mt-6 rounded-xl bg-white/10 p-4 text-sm text-ink-100 ring-1 ring-white/15">
+                Cette formation n'est plus commercialisée. Les acheteurs conservent leur accès.
+              </p>
+            )}
+            {purchasable && (
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row lg:hidden">
+                <Link to={checkoutPath(PRODUCT_IDS.course(course.slug))} className={buttonClass("primary", "lg")}>
+                  Acheter · {eur(priceEur)}
+                </Link>
+                <Link to="/inscription" className={buttonClass("secondary", "lg", "bg-white/5 text-white ring-white/20 hover:bg-white/10")}>
+                  Essayer gratuitement
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       </section>
 
       <div className="container-page grid gap-12 py-14 lg:grid-cols-[1fr_22rem] lg:gap-16 lg:py-16">
         <div className="min-w-0 space-y-16">
-          {/* Promesse + résultats */}
-          <section aria-labelledby="objectifs-titre">
-            <Eyebrow>La promesse</Eyebrow>
-            <p className="mt-3 font-display text-2xl font-medium leading-snug text-ink-950 sm:text-[1.7rem]">{course.promise}</p>
-            <h2 id="objectifs-titre" className="mt-10 font-display text-2xl font-semibold text-ink-950">
-              À la fin de la formation, vous saurez…
-            </h2>
-            <ul className="mt-6 grid gap-4 sm:grid-cols-2">
-              {course.outcomes.map((o) => (
-                <li key={o} className="flex gap-3 rounded-xl bg-ink-50 p-4 text-ink-800 ring-1 ring-ink-100">
-                  <Check aria-hidden className="mt-0.5 size-5 shrink-0 text-brand-600" />
-                  {o}
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          {/* Programme */}
-          <section aria-labelledby="programme-titre">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <h2 id="programme-titre" className="font-display text-2xl font-semibold text-ink-950 sm:text-3xl">
-                  Programme détaillé
-                </h2>
-                <p className="mt-2 text-ink-600">
-                  {course.curriculum.length} modules · {totalLessons(course)} leçons · {formatMinutes(totalMinutes(course))} au total
-                </p>
-              </div>
-            </div>
-            <Curriculum course={course} openFirst={1} className="mt-6" />
-            {previews.length > 0 && (
-              <div className="mt-6 flex flex-col gap-4 rounded-2xl bg-brand-50 p-5 ring-1 ring-brand-100 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="font-semibold text-brand-900">Testez avant d'acheter</p>
-                  <p className="mt-1 text-sm text-brand-800">
-                    {previews.map((l) => `« ${l.title} »`).join(" et ")} {previews.length > 1 ? "sont accessibles" : "est accessible"} gratuitement
-                    avec un simple compte.
-                  </p>
-                </div>
-                <Link to="/inscription" className={buttonClass("primary", "md", "shrink-0")}>
-                  Essayer gratuitement
-                </Link>
-              </div>
-            )}
-          </section>
-
-          {/* Public + prérequis */}
-          <section aria-labelledby="public-titre" className="grid gap-6 md:grid-cols-2">
-            <div className="rounded-2xl p-6 ring-1 ring-ink-100">
-              <UserRound aria-hidden className="size-6 text-brand-600" />
-              <h2 id="public-titre" className="mt-4 text-lg font-semibold text-ink-950">
-                Pour qui ?
+          {/* Ce que vous allez apprendre */}
+          {course.outcomes.length > 0 && (
+            <section aria-labelledby="objectifs-titre" className="rounded-2xl p-6 ring-1 ring-ink-200 sm:p-8">
+              <h2 id="objectifs-titre" className="font-display text-2xl font-semibold text-ink-950">
+                Ce que vous allez apprendre
               </h2>
-              <ul className="mt-3 space-y-2.5 text-ink-700">
-                {course.audience.map((a) => (
-                  <li key={a} className="flex gap-2.5">
-                    <span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-brand-500" />
-                    {a}
+              <ul className="mt-6 grid gap-x-8 gap-y-4 sm:grid-cols-2">
+                {course.outcomes.map((o) => (
+                  <li key={o} className="flex gap-3 text-ink-800">
+                    <Check aria-hidden className="mt-0.5 size-5 shrink-0 text-brand-600" />
+                    {o}
                   </li>
                 ))}
-              </ul>
-            </div>
-            <div className="rounded-2xl p-6 ring-1 ring-ink-100">
-              <Target aria-hidden className="size-6 text-gold-600" />
-              <h2 className="mt-4 text-lg font-semibold text-ink-950">Prérequis</h2>
-              <ul className="mt-3 space-y-2.5 text-ink-700">
-                {course.prerequisites.map((p) => (
-                  <li key={p} className="flex gap-2.5">
-                    <span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-gold-500" />
-                    {p}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </section>
-
-          {/* Métiers liés */}
-          {metiers.length > 0 && (
-            <section aria-labelledby="metiers-titre">
-              <h2 id="metiers-titre" className="font-display text-2xl font-semibold text-ink-950">
-                Les métiers auxquels cette formation prépare
-              </h2>
-              <ul className="mt-6 grid gap-3 sm:grid-cols-2">
-                {metiers.map((m) => {
-                  const Icon = METIER_ICONS[m.slug] ?? Target;
-                  return (
-                    <li key={m.slug}>
-                      <Link
-                        to={`/metiers/${m.slug}`}
-                        className="group flex items-center gap-3 rounded-xl p-4 ring-1 ring-ink-100 transition hover:bg-ink-50 hover:ring-ink-200"
-                      >
-                        <Icon aria-hidden className="size-5 shrink-0 text-brand-600" />
-                        <span className="flex-1 font-semibold text-ink-900">Devenir {m.name.charAt(0).toLowerCase() + m.name.slice(1)}</span>
-                        <ArrowRight aria-hidden className="size-4 text-ink-400 transition group-hover:translate-x-0.5" />
-                      </Link>
-                    </li>
-                  );
-                })}
               </ul>
             </section>
           )}
 
-          {/* FAQ */}
-          <section aria-labelledby="faq-titre">
-            <h2 id="faq-titre" className="font-display text-2xl font-semibold text-ink-950 sm:text-3xl">
-              Questions sur cette formation
-            </h2>
-            <FaqList items={course.faq} className="mt-6" />
-            <p className="mt-4 text-sm text-ink-600">
-              D'autres questions ? Consultez la{" "}
-              <Link to="/faq" className="font-semibold text-brand-700 hover:underline">
-                FAQ complète
-              </Link>
-              .
-            </p>
+          {/* Programme */}
+          {course.curriculum.length > 0 && (
+            <section aria-labelledby="programme-titre">
+              <h2 id="programme-titre" className="font-display text-2xl font-semibold text-ink-950 sm:text-3xl">
+                Programme détaillé
+              </h2>
+              <p className="mt-2 text-ink-600">
+                {course.curriculum.length} modules · {stats.lessons} leçons · {formatMinutes(stats.totalMin)} au total
+              </p>
+              <Curriculum course={course} openFirst={1} className="mt-6" />
+              {previews.length > 0 && (
+                <div className="mt-6 flex flex-col gap-4 rounded-2xl bg-brand-50 p-5 ring-1 ring-brand-100 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="font-semibold text-brand-900">Testez avant d'acheter</p>
+                    <p className="mt-1 text-sm text-brand-800">
+                      {previews.map((l) => `« ${l.title} »`).join(", ")} {previews.length > 1 ? "sont accessibles" : "est accessible"} gratuitement
+                      avec un simple compte.
+                    </p>
+                  </div>
+                  <Link to="/inscription" className={buttonClass("primary", "md", "shrink-0")}>
+                    Essayer gratuitement
+                  </Link>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Prérequis + public */}
+          <section aria-label="Prérequis et public" className="grid gap-6 md:grid-cols-2">
+            {course.prerequisites.length > 0 && (
+              <div className="rounded-2xl p-6 ring-1 ring-ink-100">
+                <Target aria-hidden className="size-6 text-gold-600" />
+                <h2 className="mt-4 text-lg font-semibold text-ink-950">Prérequis</h2>
+                <ul className="mt-3 space-y-2.5 text-ink-700">
+                  {course.prerequisites.map((p) => (
+                    <li key={p} className="flex gap-2.5">
+                      <span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-gold-500" />
+                      {p}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {course.audience.length > 0 && (
+              <div className="rounded-2xl p-6 ring-1 ring-ink-100">
+                <UserRound aria-hidden className="size-6 text-brand-600" />
+                <h2 className="mt-4 text-lg font-semibold text-ink-950">À qui s'adresse cette formation ?</h2>
+                <ul className="mt-3 space-y-2.5 text-ink-700">
+                  {course.audience.map((a) => (
+                    <li key={a} className="flex gap-2.5">
+                      <span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-brand-500" />
+                      {a}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </section>
+
+          {/* Description */}
+          {course.promise && (
+            <section aria-labelledby="description-titre">
+              <h2 id="description-titre" className="font-display text-2xl font-semibold text-ink-950">
+                Description
+              </h2>
+              <p className="mt-4 text-lg leading-relaxed text-ink-800">{course.promise}</p>
+              <p className="mt-4 leading-relaxed text-ink-700">
+                Cette formation fait partie du pôle{" "}
+                <Link to={domain.path} className="font-semibold text-brand-700 hover:underline">
+                  {domain.name}
+                </Link>
+                . Les échéances réglementaires citées sont datées et vérifiées à chaque mise à jour.
+              </p>
+            </section>
+          )}
+
+          <Reviews course={course} reviews={reviews} />
+
+          {/* FAQ */}
+          {course.faq.length > 0 && (
+            <section aria-labelledby="faq-titre">
+              <h2 id="faq-titre" className="font-display text-2xl font-semibold text-ink-950 sm:text-3xl">
+                Questions sur cette formation
+              </h2>
+              <FaqList items={course.faq} className="mt-6" />
+              <p className="mt-4 text-sm text-ink-600">
+                D'autres questions ? Consultez la{" "}
+                <Link to="/faq" className="font-semibold text-brand-700 hover:underline">
+                  FAQ complète
+                </Link>
+                .
+              </p>
+            </section>
+          )}
+
+          {/* Articles liés */}
+          {articles.length > 0 && (
+            <section aria-labelledby="articles-titre">
+              <h2 id="articles-titre" className="font-display text-2xl font-semibold text-ink-950">
+                Pour approfondir
+              </h2>
+              <ul className="mt-5 grid gap-3">
+                {articles.map((a) => (
+                  <li key={a.slug}>
+                    <Link
+                      to={`/ressources/${a.slug}`}
+                      className="group flex items-center gap-3 rounded-xl p-4 ring-1 ring-ink-100 transition hover:bg-ink-50 hover:ring-ink-200"
+                    >
+                      <BookOpenText aria-hidden className="size-5 shrink-0 text-brand-600" />
+                      <span className="flex-1 font-semibold text-ink-900">{a.title}</span>
+                      <ArrowRight aria-hidden className="size-4 text-ink-400 transition group-hover:translate-x-0.5" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
 
-        {/* Carte prix (desktop) */}
+        {/* Carte d'achat collante (desktop) */}
         <aside aria-label="Tarif de la formation" className="hidden lg:block">
           <div className="sticky top-24 -mt-56">
-            <PriceCard course={course} price={price} monthly={Math.min(prices.monthly, prices.yearly / 12)} />
+            {purchasable ? <BuyBox course={course} price={priceEur} compareAt={compareAt} monthly={monthly} /> : <ArchivedBox course={course} />}
           </div>
         </aside>
       </div>
 
+      <InstructorSection />
       <RiskReversal />
 
       {related.length > 0 && (
         <section aria-labelledby="complementaires-titre" className="bg-ink-50 py-16 sm:py-20">
           <div className="container-page">
-            <SectionHeading id="complementaires-titre" eyebrow="Pour aller plus loin" title="Formations complémentaires" />
+            <SectionHeading id="complementaires-titre" eyebrow={`Pôle ${domain.name}`} title="Formations complémentaires" />
             <ul className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {related.map((c) => (
                 <li key={c.slug} className="flex [&>article]:w-full">
@@ -354,18 +466,20 @@ export default function CoursePage() {
       )}
 
       {/* Barre d'achat (mobile) */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ink-200 bg-white/95 backdrop-blur lg:hidden">
-        <div className="container-page flex items-center justify-between gap-4 py-3">
-          <div className="min-w-0">
-            <p className="truncate text-xs text-ink-500">{course.title}</p>
-            <p className="font-display text-xl font-semibold text-ink-950">{eur(price)}</p>
+      {purchasable && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ink-200 bg-white/95 backdrop-blur lg:hidden">
+          <div className="container-page flex items-center justify-between gap-4 py-3">
+            <div className="min-w-0">
+              <p className="truncate text-xs text-ink-500">{course.title}</p>
+              <p className="font-display text-xl font-semibold text-ink-950">{eur(priceEur)}</p>
+            </div>
+            <Link to={checkoutPath(PRODUCT_IDS.course(course.slug))} className={buttonClass("primary", "md", "shrink-0")}>
+              <CreditCard aria-hidden className="size-4" />
+              Acheter
+            </Link>
           </div>
-          <Link to={checkoutPath(PRODUCT_IDS.course(course.slug))} className={buttonClass("primary", "md", "shrink-0")}>
-            <CreditCard aria-hidden className="size-4" />
-            Acheter
-          </Link>
         </div>
-      </div>
+      )}
     </main>
   );
 }

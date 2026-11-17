@@ -16,3 +16,6 @@ service-account*.json
 # Claude Code (worktrees des agents, reglages locaux)
 .claude/
 firebase.local.json
+# Phase 8 — SEO : build serveur copié dans le codebase de la fonction ssr
+ssr/build/
+ssr/node_modules/
