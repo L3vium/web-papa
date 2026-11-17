@@ -1,14 +1,11 @@
 /**
- * Prix affichés : valeurs par défaut (catalogue + content/pricing.ts) dans le HTML pré-rendu,
- * remplacées côté client par les produits actifs de Firestore (`products`, lecture publique).
+ * Prix affichés — Phase 8 : lus côté serveur (products/ dans Firestore) par le loader du gabarit marketing,
+ * avec repli sur les valeurs par défaut (catalogue + content/pricing.ts). Aucune requête Firestore côté client.
  */
 import { getCourse } from "@shared/catalog";
-import type { Product } from "@shared/models";
-import { collection, orderBy, query, where } from "firebase/firestore";
 import { formatEur } from "~/components/ui";
 import { PRODUCT_IDS, SUBSCRIPTION_DEFAULTS } from "~/content/pricing";
-import { db } from "~/lib/firebase";
-import { useQuery } from "~/lib/firestore-hooks";
+import { useMarketingShell, type PriceTable } from "~/lib/marketing-data";
 
 /** Formate un montant en euros (entiers sans décimales) : 249 → « 249 € ». */
 export const eur = (euros: number) => formatEur(Math.round(euros * 100));
@@ -23,33 +20,21 @@ export interface Prices {
   live: boolean;
 }
 
-export function usePrices(): Prices {
-  const { data } = useQuery<Product>(
-    () => {
-      try {
-        return query(collection(db(), "products"), where("active", "==", true), orderBy("order"));
-      } catch {
-        return null; // Firebase indisponible : on garde les prix par défaut
-      }
-    },
-    [],
-  );
-  const byId = new Map(data.map((p) => [p.id, p]));
-  const amount = (id: string, fallback: number) => {
-    const p = byId.get(id);
-    return p && typeof p.amount === "number" ? p.amount / 100 : fallback;
-  };
+export function pricesFrom(table: PriceTable | undefined): Prices {
   return {
-    monthly: amount(PRODUCT_IDS.monthly, SUBSCRIPTION_DEFAULTS.monthlyEur),
-    yearly: amount(PRODUCT_IDS.yearly, SUBSCRIPTION_DEFAULTS.yearlyEur),
-    compareAt: (id) => {
-      const c = byId.get(id)?.compareAtAmount;
-      return typeof c === "number" ? c / 100 : undefined;
-    },
-    course: (slug) => amount(PRODUCT_IDS.course(slug), getCourse(slug)?.priceEur ?? 0),
-    live: data.length > 0,
+    monthly: table?.monthly ?? SUBSCRIPTION_DEFAULTS.monthlyEur,
+    yearly: table?.yearly ?? SUBSCRIPTION_DEFAULTS.yearlyEur,
+    compareAt: (id) => table?.compareAt[id],
+    course: (slug) => table?.course[slug] ?? getCourse(slug)?.priceEur ?? 0,
+    live: table?.live ?? false,
   };
 }
+
+export function usePrices(): Prices {
+  return pricesFrom(useMarketingShell()?.prices);
+}
+
+export { PRODUCT_IDS };
 
 /** Économie de l'annuel par rapport à 12 mensualités. */
 export function yearlySavings(monthly: number, yearly: number) {

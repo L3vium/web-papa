@@ -14,10 +14,12 @@ import { useAuth } from "~/lib/auth";
 
 export const MAIN_NAV = [
   { to: "/formations", label: "Formations" },
-  { to: "/metiers", label: "Métiers" },
+  { to: "/risques-bancaires", label: "Risques" },
+  { to: "/conformite-bancaire", label: "Conformité" },
+  { to: "/rse-finance-durable", label: "Finance durable" },
+  { to: "/ressources", label: "Ressources" },
   { to: "/tarifs", label: "Tarifs" },
   { to: "/forum", label: "Forum" },
-  { to: "/faq", label: "FAQ" },
 ] as const;
 
 function AuthActions({ mobile = false, onNavigate }: { mobile?: boolean; onNavigate?: () => void }) {

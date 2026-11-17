@@ -152,6 +152,49 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ── Phase 8 — SEO : textes marketing éditables (lus par le rendu serveur, écrits par l'admin) ──
+    // Partie publiée lisible par tous ; brouillons éventuels dans drafts/ (admin uniquement).
+    function optStr(d, k, max) { return !(k in d) || (d[k] is string && d[k].size() <= max); }
+    function optList(d, k, max) { return !(k in d) || (d[k] is list && d[k].size() <= max); }
+    function optTs(d, k) { return !(k in d) || d[k] is timestamp; }
+
+    match /courseMarketing/{slug} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && slug.matches('^[a-z0-9][a-z0-9-]{0,79}$')
+        && request.resource.data.keys().hasOnly(['promise', 'outcomes', 'audience', 'prerequisites', 'faq', 'metaTitle', 'metaDescription', 'updatedAt', 'updatedBy'])
+        && optStr(request.resource.data, 'promise', 2000)
+        && optList(request.resource.data, 'outcomes', 20)
+        && optList(request.resource.data, 'audience', 12)
+        && optList(request.resource.data, 'prerequisites', 12)
+        && optList(request.resource.data, 'faq', 20)
+        && optStr(request.resource.data, 'metaTitle', 70)
+        && optStr(request.resource.data, 'metaDescription', 170)
+        && optStr(request.resource.data, 'updatedBy', 128)
+        && optTs(request.resource.data, 'updatedAt');
+      allow delete: if isAdmin();
+
+      match /drafts/{draftId} {
+        allow read, write: if isAdmin();
+      }
+    }
+
+    match /pages/{pageId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && pageId.matches('^[a-z0-9][a-z0-9-]{0,63}$')
+        && request.resource.data.keys().hasOnly(['fields', 'updatedAt', 'updatedBy'])
+        && request.resource.data.fields is map
+        && request.resource.data.fields.size() <= 200
+        && optStr(request.resource.data, 'updatedBy', 128)
+        && optTs(request.resource.data, 'updatedAt');
+      allow delete: if isAdmin();
+
+      match /drafts/{draftId} {
+        allow read, write: if isAdmin();
+      }
+    }
+
     // ── Utilisateurs ──
     match /users/{userId} {
       function isOwner() { return signedIn() && uid() == userId; }

@@ -1,7 +1,7 @@
 /**
- * Prix par défaut affichés dans le HTML pré-rendu (SEO, premier affichage).
- * Les prix RÉELS viennent de la collection Firestore `products` (gérée dans /admin/tarifs) et remplacent
- * ces valeurs côté client dès qu'ils sont chargés. Garder ces valeurs synchronisées avec l'admin.
+ * Prix par défaut (repli quand Firestore est indisponible lors du rendu serveur).
+ * Les prix RÉELS viennent de la collection Firestore `products` (gérée dans /admin/tarifs), lue par le rendu serveur ;
+ * garder ces valeurs synchronisées avec l'admin.
  *
  * Convention d'identifiants produits : `sub-monthly`, `sub-yearly`, `course-{slug}`.
  */
@@ -28,8 +28,8 @@ export const SUBSCRIPTION_FEATURES = [
   "Les nouvelles formations dès leur sortie",
   "Accès complet au forum d'entraide",
   "Quiz corrigés et suivi de progression",
-  "Fichiers Excel, fiches et modèles téléchargeables",
-  "Mises à jour des contenus incluses",
+  "Fiches de synthèse, modèles et check-lists téléchargeables",
+  "Mises à jour réglementaires incluses (CRR3, DORA, AMLR, CSRD…)",
   "Résiliation en 1 clic, sans engagement",
 ];
 

@@ -4,12 +4,23 @@
     "cleanUrls": true,
     "trailingSlash": false,
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "redirects": [
+      { "source": "/metiers", "destination": "/formations", "type": 301 },
+      { "source": "/metiers/risk-manager-conformite", "destination": "/risques-bancaires", "type": 301 },
+      { "source": "/metiers/**", "destination": "/formations", "type": 301 },
+      { "source": "/formations/fondamentaux-finance-entreprise", "destination": "/formations/risk-management-conformite", "type": 301 },
+      { "source": "/formations/audit-financier", "destination": "/formations/risk-management-conformite", "type": 301 },
+      { "source": "/formations/analyse-financiere-valorisation", "destination": "/formations/risque-de-credit-ifrs-9", "type": 301 },
+      { "source": "/formations/marches-financiers-trading", "destination": "/formations/risques-de-marche-liquidite", "type": 301 },
+      { "source": "/formations/gestion-de-patrimoine", "destination": "/formations/protection-clientele-mif2-abus-de-marche", "type": 301 },
+      { "source": "/formations/excel-modelisation-financiere", "destination": "/formations", "type": 301 },
+      { "source": "/formations/controle-de-gestion", "destination": "/formations", "type": 301 },
+      { "source": "/formations/fusions-acquisitions-lbo", "destination": "/formations", "type": 301 }
+    ],
     "rewrites": [
       { "source": "/api/video-key", "function": { "functionId": "videoKey", "region": "europe-west1" } },
       { "source": "/api/stripe-webhook", "function": { "functionId": "stripeWebhook", "region": "europe-west1" } },
-      { "source": "/app/**", "destination": "/__spa-fallback.html" },
-      { "source": "/admin/**", "destination": "/__spa-fallback.html" },
-      { "source": "**", "destination": "/__spa-fallback.html" }
+      { "source": "**", "function": { "functionId": "ssr", "region": "europe-west1" } }
     ],
     "headers": [
       {
@@ -44,6 +55,13 @@
       "runtime": "nodejs22",
       "ignore": ["node_modules", ".git", "src", "test", "*.log", "tsconfig.json", "tsup.config.ts"],
       "predeploy": ["npm --prefix \"$RESOURCE_DIR\" run build"]
+    },
+    {
+      "source": "ssr",
+      "codebase": "ssr",
+      "runtime": "nodejs22",
+      "ignore": ["node_modules", ".git", "*.log"],
+      "predeploy": ["node \"$PROJECT_DIR/scripts/build-ssr.mjs\""]
     }
   ],
   "firestore": {

@@ -122,6 +122,40 @@ npm run make-admin -- votre@email.fr
 ```
 Reconnectez-vous, **activez la double authentification** dans *Mon compte → Sécurité* (obligatoire pour accéder à /admin), et branchez votre domaine dans *Hosting → Domaines personnalisés*.
 
+### 2.5 bis Rendu serveur des pages marketing (fonction `ssr`)
+Les pages publiques (accueil, formations, pages piliers, ressources…) sont rendues côté serveur par la fonction **`ssr`**
+(second codebase Cloud Functions, dossier `ssr/`, région `europe-west1`, Node 22). Firebase Hosting sert les fichiers
+statiques de `web/build/client` et réécrit toutes les autres URL vers cette fonction (`firebase.json` → `rewrites`).
+`/app`, `/admin`, `/forum` et les pages de connexion restent rendus côté client.
+
+- **Build** : `npm run build` compile le site puis exécute `scripts/build-ssr.mjs`, qui copie le build serveur dans
+  `ssr/build/` et régénère `ssr/package.json` (dépendances exactes du build). Ne modifiez pas ce fichier à la main.
+- **Déploiement** : `npm run deploy` déploie Hosting et les deux codebases. Pour ne redéployer que le rendu serveur :
+  ```bash
+  npm run build
+  ```
+  ```bash
+  firebase deploy --only functions:ssr,hosting
+  ```
+- **Données** : la fonction lit Firestore avec le SDK Admin (compte de service par défaut) : `courses` (statut, titres,
+  notes), `products` (prix), `courseMarketing/{slug}` et `pages/{pageId}` (textes éditables). Si Firestore ne répond pas,
+  les pages retombent sur le catalogue `shared/src/catalog.ts`.
+- **Cache** : pages marketing `Cache-Control: public, s-maxage=300, stale-while-revalidate=86400` (CDN Hosting) ;
+  zones privées `no-store` + `X-Robots-Tag: noindex`. Une modification dans l'admin apparaît en ligne en 5 minutes au plus.
+- **Anciennes URL** : les pages « métiers » et les formations retirées sont redirigées en 301 (`firebase.json` → `redirects`).
+  Passez les anciennes formations au statut **Archivée** dans `/admin/formations` pour qu'elles disparaissent des listes.
+- **Vérifier en local sans émulateur** :
+  ```bash
+  npm run build
+  ```
+  ```bash
+  npm run serve:ssr
+  ```
+  puis ouvrez http://localhost:4317 (catalogue de repli). Pour que le rendu serveur lise l'émulateur Firestore pendant
+  `npm run dev`, définissez `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080` avant de lancer le site (`SSR_FIRESTORE=off` force le repli).
+- **Contrôles SEO après mise en ligne** : test des résultats enrichis (Google), PageSpeed Insights, envoi de
+  `https://VOTRE-DOMAINE/sitemap.xml` dans la Search Console.
+
 ### 2.6 Renommer la marque
 Tout part de `shared/src/brand.ts` (nom, domaine, email). Pensez aussi à `web/public/site.webmanifest`, à l'image Open Graph `web/public/og-default.png` (1200×630) et à `PUBLIC_SITE_URL`.
 

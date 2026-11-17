@@ -1,10 +1,11 @@
 import { BRAND } from "@shared/brand";
-import { COURSES, METIERS } from "@shared/catalog";
-import { Compass, Hammer, HeartHandshake, Scale } from "lucide-react";
+import { BookMarked, CalendarClock, FileCheck2, Scale } from "lucide-react";
 import type { Route } from "./+types/about";
 import { CtaBand } from "~/components/marketing/cards";
 import { Eyebrow, PageHero, SectionHeading } from "~/components/marketing/primitives";
 import { InstructorSection } from "~/components/marketing/sections";
+import { pageText, useMarketingShell } from "~/lib/marketing-data";
+import { loadPage } from "~/lib/marketing.server";
 import { breadcrumbJsonLd, seo } from "~/lib/seo";
 
 const CRUMBS = [
@@ -12,48 +13,61 @@ const CRUMBS = [
   { name: "À propos", path: "/a-propos" },
 ];
 
-export const meta: Route.MetaFunction = () =>
+export async function loader() {
+  return { page: await loadPage("a-propos") };
+}
+
+export const meta: Route.MetaFunction = ({ loaderData }) =>
   seo({
-    title: `À propos de ${BRAND.name}`,
-    description: "Notre mission : rendre les métiers de la finance accessibles avec des formations en ligne concrètes, honnêtes et exigeantes. Découvrez notre pédagogie.",
+    title: pageText(loaderData?.page, "metaTitle", `À propos de ${BRAND.name}`),
+    description: pageText(
+      loaderData?.page,
+      "metaDescription",
+      "Notre mission : former les professionnels de la banque aux risques, à la conformité et à la finance durable avec des contenus exacts, datés et mis à jour.",
+    ),
     path: "/a-propos",
     jsonLd: [breadcrumbJsonLd(CRUMBS)],
   });
 
 const PRINCIPLES = [
   {
-    icon: Hammer,
-    title: "La pratique avant la théorie",
-    text: "Chaque notion est rattachée à une situation réelle : un entretien, une clôture, un modèle à livrer, un client à conseiller.",
+    icon: BookMarked,
+    title: "L'exactitude avant tout",
+    text: "Chaque affirmation réglementaire s'appuie sur un texte identifié. En cas d'incertitude, nous l'écrivons plutôt que de deviner.",
   },
   {
-    icon: Compass,
-    title: "La clarté avant l'exhaustivité",
-    text: "Nous coupons tout ce qui ne sert pas. Des leçons courtes, un ordre logique, un objectif explicite pour chaque module.",
+    icon: CalendarClock,
+    title: "Des contenus datés",
+    text: "Les échéances sont datées et vérifiées. Quand un calendrier évolue, la leçon concernée est révisée et les apprenants sont informés.",
   },
   {
-    icon: HeartHandshake,
-    title: "Personne n'apprend seul",
-    text: "Le forum fait partie intégrante de la pédagogie : expliquer, se tromper, être corrigé, c'est ainsi qu'on progresse.",
+    icon: FileCheck2,
+    title: "La pratique comme finalité",
+    text: "Nous formons à produire un travail qui tient face à un contrôle : une analyse, une décision documentée, un dossier complet.",
   },
   {
     icon: Scale,
     title: "L'honnêteté comme règle",
-    text: "Pas de promesse d'emploi garanti, pas de faux avis, pas de chiffres gonflés. Des contenus solides, des prix clairs, et le droit d'essayer avant d'acheter.",
+    text: "Pas de faux avis, pas de chiffres gonflés, pas de promesse intenable. Des programmes publics, des prix clairs et le droit d'essayer avant d'acheter.",
   },
 ];
 
-export default function About() {
+export default function About({ loaderData }: Route.ComponentProps) {
+  const { page } = loaderData;
+  const courses = useMarketingShell()?.courses ?? [];
   return (
     <main>
       <PageHero
         crumbs={CRUMBS}
         eyebrow="À propos"
-        title="Ouvrir les portes de la finance à ceux qui veulent vraiment y entrer"
+        title={pageText(page, "h1", "Former les professionnels de la banque à une réglementation qui ne cesse d'évoluer")}
         lead={
           <p>
-            {BRAND.name} est né d'un constat simple : entre ce que l'on apprend en cours et ce que l'on attend de vous en poste, il y a un
-            fossé. Nous avons créé la formation que nous aurions aimé avoir.
+            {pageText(
+              page,
+              "lead",
+              `${BRAND.name} propose des formations en ligne spécialisées en risques bancaires, en conformité et en finance durable, conçues pour être exactes, datées et directement applicables.`,
+            )}
           </p>
         }
       />
@@ -63,36 +77,27 @@ export default function About() {
           <div>
             <Eyebrow>Notre mission</Eyebrow>
             <h2 id="mission-titre" className="mt-3 font-display text-3xl font-semibold tracking-tight text-ink-950 sm:text-4xl">
-              Rendre chacun opérationnel, quel que soit son point de départ
+              {pageText(page, "missionTitle", "Rendre la réglementation bancaire compréhensible, sans la simplifier à l'excès")}
             </h2>
           </div>
           <div className="space-y-5 text-lg leading-relaxed text-ink-700">
             <p>
-              Les métiers de la finance sont exigeants, passionnants et bien rémunérés. Mais leur accès reste souvent réservé à ceux qui
-              ont eu les bons stages, les bons réseaux ou les bons conseils au bon moment.
+              CRR3, DORA, AMLR, CSRD, SFDR : en quelques années, les textes qui encadrent l'activité bancaire ont été profondément réécrits.
+              Les équipes des risques, de la conformité et de la finance durable doivent les appliquer vite, sans erreur, et le démontrer.
             </p>
             <p>
-              Notre mission est de rendre ces compétences accessibles à tous les candidats motivés : étudiants, jeunes diplômés et
-              personnes en reconversion. Aujourd'hui, {BRAND.name} couvre {METIERS.length} métiers et propose {COURSES.length} formations
-              complètes, avec une même exigence : que chaque heure passée sur la plateforme vous rapproche concrètement du poste visé.
+              Notre mission est de leur donner des formations précises et à jour, construites à partir des textes et des attentes des
+              superviseurs. Aujourd'hui, {BRAND.name} propose {courses.length} formations réparties en trois pôles, complétées par des
+              articles de fond et un glossaire en accès libre.
             </p>
-            {/* TODO propriétaire : paragraphe PROVISOIRE ci-dessous — le remplacer par l'histoire réelle et vérifiable du projet (déclic, parcours, ambition). */}
-            <p>
-              Derrière {BRAND.name}, il y a des professionnels de la finance qui ont recruté, formé et accompagné des juniors — et qui ont
-              vu trop de bons profils échouer en entretien faute d'avoir été préparés sur ce qui compte vraiment.
-            </p>
+            {/* TODO propriétaire : ajouter ici l'histoire réelle et vérifiable du projet (parcours du fondateur, déclic, ambition). */}
           </div>
         </div>
       </section>
 
       <section aria-labelledby="pedagogie-titre" className="bg-ink-50 py-16 sm:py-24">
         <div className="container-page">
-          <SectionHeading
-            id="pedagogie-titre"
-            eyebrow="Notre pédagogie"
-            title="Quatre principes qui guident chaque leçon"
-            center
-          />
+          <SectionHeading id="pedagogie-titre" eyebrow="Nos principes" title="Quatre règles qui guident chaque leçon" center />
           <ul className="mt-12 grid gap-6 md:grid-cols-2">
             {PRINCIPLES.map(({ icon: Icon, title, text }) => (
               <li key={title} className="rounded-2xl bg-white p-7 ring-1 ring-ink-100 shadow-sm">
@@ -110,7 +115,7 @@ export default function About() {
       <InstructorSection />
 
       <CtaBand
-        title="Prêt à passer de la théorie à la pratique ?"
+        title="Jugez la qualité sur pièce"
         text="Découvrez les formations et commencez par les leçons gratuites."
         primary={{ to: "/formations", label: "Découvrir les formations" }}
         secondary={{ to: "/inscription", label: "Créer mon compte gratuit" }}

@@ -12,3 +12,7 @@ functions/.secret.local
 service-account*.json
 *-firebase-adminsdk-*.json
 .DS_Store
+
+# Phase 8 — SEO : build serveur copié dans le codebase de la fonction ssr
+ssr/build/
+ssr/node_modules/

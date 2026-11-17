@@ -4,7 +4,7 @@ Site de formation en ligne : page de vente optimisée SEO, formations vidéo pro
 
 | Couche | Technologie |
 |---|---|
-| Front | React 19 · React Router 7 (SPA + pré-rendu HTML des pages marketing) · Vite · Tailwind v4 |
+| Front | React 19 · React Router 7 (rendu serveur des pages marketing via la fonction `ssr`, espace membre rendu côté client) · Vite · Tailwind v4 |
 | Back | Cloud Functions 2ᵉ gén. (TypeScript, europe-west1) · Firestore · Storage · Auth (MFA TOTP) · App Check |
 | Paiement | Stripe Checkout, portail client, webhooks |
 | Vidéo | HLS chiffré AES-128 sur Cloudflare R2 (bande passante gratuite), clé servie après contrôle d'accès, filigrane dynamique |
@@ -20,7 +20,7 @@ Puis `npm run seed` dans un second terminal. Guide complet (local + production) 
 
 ## Structure
 ```
-web/          Site React (routes marketing pré-rendues, /app espace membre, /forum, /admin)
+web/          Site React (routes marketing rendues côté serveur, /app espace membre, /forum, /admin)
 functions/    Cloud Functions (paiement, vidéo, quiz, forum, admin, compte)
 shared/       Contrats partagés : modèle de données, schémas d'API (zod), marque, catalogue éditorial
 tests/        Tests des règles de sécurité Firestore & Storage

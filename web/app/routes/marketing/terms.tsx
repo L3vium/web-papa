@@ -94,7 +94,7 @@ const sections: LegalSection[] = [
     content: (
       <>
         <p>
-          L'Éditeur propose des formations en ligne consacrées aux métiers de la finance, sous forme de contenus numériques
+          L'Éditeur propose des formations en ligne consacrées aux risques bancaires, à la conformité et à la finance durable, sous forme de contenus numériques
           non fournis sur un support matériel. Les caractéristiques essentielles de chaque formation (programme, nombre et
           durée des vidéos, prérequis, ressources incluses) sont présentées sur sa page de présentation, que le Client est
           invité à consulter avant toute commande.

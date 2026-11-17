@@ -1,30 +1,14 @@
 import type { Config } from "@react-router/dev/config";
-import { COURSES, METIERS } from "../shared/src/catalog";
 
 /**
- * SPA + pré-rendu : les pages marketing sont générées en HTML statique au build (SEO),
- * l'espace membre (/app, /forum, /admin) est servi par __spa-fallback.html.
+ * Phase 8 — SEO : rendu serveur (SSR).
+ *  - Les pages marketing sont rendues à la demande par la fonction `ssr` (codebase Cloud Functions « ssr »),
+ *    avec des données fraîches (Firestore via firebase-admin) et mises en cache 5 minutes par le CDN Hosting.
+ *  - /app, /admin, /forum et les pages d'authentification restent rendues côté client
+ *    (gabarit routes/client-only.tsx : clientLoader.hydrate + HydrateFallback).
+ * Aucun pré-rendu : Hosting ne doit servir que les ressources statiques (build/client/assets…),
+ * toutes les URL de pages sont réécrites vers la fonction.
  */
 export default {
-  ssr: false,
-  async prerender() {
-    return [
-      "/",
-      "/sitemap.xml",
-      "/robots.txt",
-      "/formations",
-      ...COURSES.map((c) => `/formations/${c.slug}`),
-      "/metiers",
-      ...METIERS.map((m) => `/metiers/${m.slug}`),
-      "/tarifs",
-      "/faq",
-      "/a-propos",
-      "/mentions-legales",
-      "/cgv",
-      "/confidentialite",
-      "/cookies",
-      "/connexion",
-      "/inscription",
-    ];
-  },
+  ssr: true,
 } satisfies Config;

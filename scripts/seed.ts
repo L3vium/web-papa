@@ -282,6 +282,16 @@ const THEME_BY_COURSE: Record<string, keyof typeof QUESTION_BANK> = {
   "gestion-de-patrimoine": "patrimoine",
   "risk-management-conformite": "marches",
   "marches-financiers-trading": "marches",
+  // Phase 8 — SEO : catalogue recentré sur la banque (banque de questions la plus proche en attendant des quiz dédiés).
+  "risque-de-credit-ifrs-9": "marches",
+  "risques-de-marche-liquidite": "marches",
+  "risque-operationnel-dora": "marches",
+  "bale-3-crr3-solvabilite": "marches",
+  "lcb-ft-kyc-tracfin": "marches",
+  "sanctions-embargos-gel-avoirs": "marches",
+  "protection-clientele-mif2-abus-de-marche": "marches",
+  "finance-durable-csrd-sfdr-taxonomie": "marches",
+  "risques-climatiques-esg-banque": "marches",
 };
 
 function buildQuiz(courseSlug: string, quizIndex: number) {
@@ -349,7 +359,10 @@ for (const [ci, c] of COURSES.entries()) {
       title: c.title,
       subtitle: c.subtitle,
       description: c.promise,
-      metier: c.metier,
+      // Phase 8 — SEO : les métiers sont retirés, le pôle (domain) et les compétences les remplacent.
+      metier: "",
+      domain: c.domain,
+      competencies: c.competencies,
       level: c.level,
       status: "published",
       order: ci,
