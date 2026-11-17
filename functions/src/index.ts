@@ -14,3 +14,5 @@ export * from "./video";
 export * from "./quiz";
 export * from "./forum";
 export * from "./admin";
+// Phase 7 — MCP
+export * from "./mcp";

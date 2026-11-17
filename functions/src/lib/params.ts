@@ -13,3 +13,10 @@ export const R2_BUCKET = defineString("R2_BUCKET", { default: "videos" });
 export const R2_ACCESS_KEY_ID = defineString("R2_ACCESS_KEY_ID", { default: "" });
 export const R2_PUBLIC_BASE_URL = defineString("R2_PUBLIC_BASE_URL", { default: "" });
 export const STRIPE_TAX_ENABLED = defineString("STRIPE_TAX_ENABLED", { default: "false" });
+
+// Phase 7 — MCP
+/**
+ * Hôtes autorisés pour les redirect_uri OAuth du connecteur MCP (liste séparée par des virgules).
+ * claude.ai / claude.com : connecteurs personnalisés Claude ; localhost / 127.0.0.1 : MCP Inspector, Claude Code.
+ */
+export const MCP_ALLOWED_REDIRECT_HOSTS = defineString("MCP_ALLOWED_REDIRECT_HOSTS", { default: "claude.ai,claude.com,localhost,127.0.0.1" });

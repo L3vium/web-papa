@@ -4,6 +4,8 @@
  */
 import { z } from "zod";
 import { FORUM_ACCESS_LEVELS, LIMITS } from "./constants";
+// Phase 7 — MCP
+import type { McpAuthRequestView, McpClientView, McpGrantView } from "./mcp";
 
 const id = z.string().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/, "Identifiant invalide");
 
@@ -108,6 +110,14 @@ export const schemas = {
   adminCreateVideo: z.object({ title: z.string().trim().min(2).max(140) }),
   adminDeleteVideo: z.object({ videoId: id }),
   adminStats: z.object({}),
+
+  // Phase 7 — MCP (connecteur Claude : consentement OAuth + gestion des connexions)
+  mcpGetAuthorizationRequest: z.object({ requestId: id }),
+  mcpApproveAuthorization: z.object({ requestId: id }),
+  mcpDenyAuthorization: z.object({ requestId: id }),
+  mcpListConnections: z.object({}),
+  mcpRevokeConnection: z.object({ grantId: id }),
+  mcpRevokeClient: z.object({ clientId: id }),
 } as const;
 
 export type FnName = keyof typeof schemas;
@@ -160,6 +170,14 @@ export interface FnOutputs {
     orders30d: number;
     openReports: number;
   };
+
+  // Phase 7 — MCP
+  mcpGetAuthorizationRequest: McpAuthRequestView;
+  mcpApproveAuthorization: { redirectUrl: string };
+  mcpDenyAuthorization: { redirectUrl: string };
+  mcpListConnections: { clients: McpClientView[]; grants: McpGrantView[]; endpointUrl: string };
+  mcpRevokeConnection: { ok: true };
+  mcpRevokeClient: { ok: true; revokedGrants: number };
 }
 
 /** Jeton de lecture vidéo (payload signé HMAC-SHA256 côté serveur). */

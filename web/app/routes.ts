@@ -62,6 +62,9 @@ export default [
       route("forum", "routes/admin/forum.tsx"),
       route("reglages", "routes/admin/settings.tsx"),
       route("journal", "routes/admin/audit.tsx"),
+      // Phase 7 — MCP
+      route("connecteur-mcp", "routes/admin/mcp.tsx"),
+      route("connecteur-mcp/autoriser", "routes/admin/mcp-authorize.tsx"),
     ]),
   ]),
 
