@@ -11,6 +11,7 @@
 import type { ErrorData } from "hls.js";
 import { BRAND } from "@shared/brand";
 import type { PlayerError } from "./errors";
+import type { DrmSecurityInfo, PlaybackDrm, VideoProtection } from "@shared/drm"; // Phase 6 — DRM
 
 /** Accès au jeton de lecture, géré par le lecteur (getPlayback + renouvellement). */
 export interface EnginePlayback {
@@ -20,6 +21,11 @@ export interface EnginePlayback {
   expiresAt: () => number;
   /** Renouvelle le jeton (dédoublonné par le lecteur). */
   refreshToken: () => Promise<void>;
+  // Phase 6 — DRM
+  /** "drm" : moteur Shaka Player + multi-DRM ; absent / "aes128" : hls.js (inchangé). */
+  protection?: VideoProtection;
+  /** Données DRM les plus récentes (jetons de licence renouvelés avec le jeton de lecture). */
+  drm?: () => PlaybackDrm | null;
 }
 
 export interface EngineHooks {
@@ -31,6 +37,8 @@ export interface EngineHooks {
   onFatal: (err: PlayerError) => void;
   /** Renouvellement du jeton refusé (droit retiré, appareils…) : erreur brute de getPlayback. */
   onTokenError: (err: unknown) => void;
+  /** Phase 6 — DRM : niveau de protection effectivement obtenu (moteur DRM uniquement). */
+  onSecurity?: (info: DrmSecurityInfo) => void;
 }
 
 export interface MediaEngine {
@@ -63,6 +71,16 @@ export async function attachEngine(video: HTMLVideoElement, playback: EnginePlay
   if (!isSafeSource(playback.masterUrl)) {
     hooks.onFatal({ title: "Vidéo indisponible", message: "Source vidéo invalide.", retry: false });
     return { destroy: () => {} };
+  }
+  // Phase 6 — DRM : moteur Shaka (chargé à la demande, avec shaka-player) pour les vidéos multi-DRM.
+  if (playback.protection === "drm") {
+    const drm = playback.drm?.();
+    if (!drm || !isSafeSource(drm.dashUrl) || !isSafeSource(drm.hlsUrl)) {
+      hooks.onFatal({ title: "Vidéo indisponible", message: "Source vidéo invalide.", retry: false });
+      return { destroy: () => {} };
+    }
+    const { attachShakaEngine } = await import("./shakaEngine");
+    return attachShakaEngine(video, playback, hooks);
   }
 
   const { default: Hls } = await import("hls.js");

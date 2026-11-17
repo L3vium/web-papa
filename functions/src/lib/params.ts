@@ -27,3 +27,47 @@ export const SPEECH_MODEL = defineString("SPEECH_MODEL", { default: "chirp_2" })
  * claude.ai / claude.com : connecteurs personnalisés Claude ; localhost / 127.0.0.1 : MCP Inspector, Claude Code.
  */
 export const MCP_ALLOWED_REDIRECT_HOSTS = defineString("MCP_ALLOWED_REDIRECT_HOSTS", { default: "claude.ai,claude.com,localhost,127.0.0.1" });
+
+// Phase 6 — DRM (multi-DRM, voir docs/VIDEO_PIPELINE.md « DRM (Phase 6) »). Tout est désactivé par défaut.
+/** Fournisseur de licences : none | doverunner | ezdrm | axinom. `none` = HLS AES-128 inchangé. */
+export const DRM_PROVIDER = defineString("DRM_PROVIDER", { default: "none" });
+/** "true" : refuse la lecture sans DRM matériel (Widevine L1, PlayReady SL3000, FairPlay). */
+export const DRM_REQUIRE_HARDWARE = defineString("DRM_REQUIRE_HARDWARE", { default: "false" });
+/** "true" : exige HDCP sur les sorties vidéo (écrans externes sans HDCP refusés). */
+export const DRM_REQUIRE_HDCP = defineString("DRM_REQUIRE_HDCP", { default: "false" });
+/** Chemin du binaire Shaka Packager ; vide = binaire du paquet npm officiel `shaka-packager`. */
+export const SHAKA_PACKAGER_PATH = defineString("SHAKA_PACKAGER_PATH", { default: "" });
+// DoveRunner (ex-PallyCon) — adaptateur par défaut.
+export const DRM_DOVERUNNER_SITE_ID = defineString("DRM_DOVERUNNER_SITE_ID", { default: "" });
+export const DRM_DOVERUNNER_LICENSE_URL = defineString("DRM_DOVERUNNER_LICENSE_URL", { default: "https://drm-license.doverunner.com/ri/licenseManager.do" });
+/** Certificat FairPlay (.der) ; vide = https://drm-license.doverunner.com/ri/fpsCert.do?siteId={SITE_ID}. */
+export const DRM_DOVERUNNER_FPS_CERT_URL = defineString("DRM_DOVERUNNER_FPS_CERT_URL", { default: "" });
+export const DRM_DOVERUNNER_SITE_KEY = defineSecret("DRM_DOVERUNNER_SITE_KEY");
+export const DRM_DOVERUNNER_ACCESS_KEY = defineSecret("DRM_DOVERUNNER_ACCESS_KEY");
+// Axinom DRM.
+export const DRM_AXINOM_COM_KEY_ID = defineString("DRM_AXINOM_COM_KEY_ID", { default: "" });
+export const DRM_AXINOM_WIDEVINE_URL = defineString("DRM_AXINOM_WIDEVINE_URL", { default: "https://drm-widevine-licensing.axprod.net/AcquireLicense" });
+export const DRM_AXINOM_PLAYREADY_URL = defineString("DRM_AXINOM_PLAYREADY_URL", { default: "https://drm-playready-licensing.axprod.net/AcquireLicense" });
+export const DRM_AXINOM_FAIRPLAY_URL = defineString("DRM_AXINOM_FAIRPLAY_URL", { default: "https://drm-fairplay-licensing.axprod.net/AcquireLicense" });
+/** Certificat FairPlay public (.der) hébergé par vos soins (Axinom ne le sert pas). */
+export const DRM_AXINOM_FPS_CERT_URL = defineString("DRM_AXINOM_FPS_CERT_URL", { default: "" });
+export const DRM_AXINOM_COM_KEY = defineSecret("DRM_AXINOM_COM_KEY");
+// EZDRM : identifiant de compte (pX). Adaptateur non activable : l'authentification par rappel n'est pas implémentée.
+export const DRM_EZDRM_ACCOUNT_ID = defineString("DRM_EZDRM_ACCOUNT_ID", { default: "" });
+
+/**
+ * Secrets DRM à déclarer sur les fonctions qui signent des jetons de licence (getPlayback, adminDrmStatus).
+ * Lu au CHARGEMENT du module (le CLI Firebase injecte functions/.env lors de l'analyse du code au déploiement) :
+ * avec DRM_PROVIDER=none (défaut), aucun secret n'est déclaré → rien à créer dans Secret Manager pour déployer.
+ * Dès qu'un fournisseur est choisi, ses secrets DOIVENT exister dans Secret Manager avant `firebase deploy`.
+ */
+export function drmSecretsForDeploy() {
+  switch ((process.env.DRM_PROVIDER ?? "none").trim().toLowerCase()) {
+    case "doverunner":
+      return [DRM_DOVERUNNER_SITE_KEY, DRM_DOVERUNNER_ACCESS_KEY];
+    case "axinom":
+      return [DRM_AXINOM_COM_KEY];
+    default:
+      return [];
+  }
+}

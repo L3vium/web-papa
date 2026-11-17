@@ -31,6 +31,9 @@ import { isConnectionError, playbackError, type PlayerError } from "./errors";
 import { PlayerStore, readRate, usePlayer } from "./store";
 import { Watermark } from "./Watermark";
 import { WatchTracker } from "./watchTracker";
+// Phase 6 — DRM
+import { Shield, ShieldCheck } from "lucide-react";
+import type { DrmSecurityInfo, PlaybackDrm } from "@shared/drm";
 
 export { PlayerStore } from "./store";
 
@@ -125,6 +128,9 @@ export function ProtectedVideoPlayer({
   const [bigThumb, setBigThumb] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const hintId = useId();
+  // Phase 6 — DRM : données de licence courantes + niveau de protection réellement obtenu.
+  const drmRef = useRef<PlaybackDrm | null>(null);
+  const [security, setSecurity] = useState<DrmSecurityInfo | null>(null);
 
   const hasDeck = !!deck && layout !== "talking-head";
   const videoMain = !hasDeck || (layout === "presenter" && swapped);
@@ -163,8 +169,9 @@ export function ProtectedVideoPlayer({
   );
 
   const applyPlayback = useCallback(
-    (pb: { token: string; expiresAt: number; watermark: string; transcript?: { start: number; end: number; text: string }[] | null }) => {
+    (pb: { token: string; expiresAt: number; watermark: string; transcript?: { start: number; end: number; text: string }[] | null; drm?: PlaybackDrm | null }) => {
       tokenRef.current = pb.token;
+      drmRef.current = pb.drm ?? null; // Phase 6 — DRM
       const expMs = pb.expiresAt < 1e12 ? pb.expiresAt * 1000 : pb.expiresAt;
       // Tolérance au décalage d'horloge : jamais plus que la durée de vie nominale du jeton.
       expRef.current = Math.min(expMs, Date.now() + LIMITS.playbackTokenTtlSec * 1000);
@@ -223,10 +230,20 @@ export function ProtectedVideoPlayer({
       applyPlayback(pb);
       scheduleRefreshRef.current();
 
+      setSecurity(null); // Phase 6 — DRM
       const engine = await attachEngine(
         video,
-        { masterUrl: pb.masterUrl, token: () => tokenRef.current, expiresAt: () => expRef.current, refreshToken },
         {
+          masterUrl: pb.masterUrl,
+          token: () => tokenRef.current,
+          expiresAt: () => expRef.current,
+          refreshToken,
+          // Phase 6 — DRM
+          protection: pb.protection ?? "aes128",
+          drm: () => drmRef.current,
+        },
+        {
+          onSecurity: (info) => !cancelled && setSecurity(info), // Phase 6 — DRM
           onReady: () => {
             if (cancelled) return;
             setStatus("ready");
@@ -616,7 +633,7 @@ export function ProtectedVideoPlayer({
               showControls ? "opacity-100" : "pointer-events-none opacity-0",
             )}
           >
-            <ControlBar store={store} chapters={chapters} hasCaptions={hasCaptions} />
+            <ControlBar store={store} chapters={chapters} hasCaptions={hasCaptions} extra={security ? <ProtectionBadge info={security} /> : null} />
           </div>
         )}
       </div>
@@ -628,16 +645,42 @@ export function ProtectedVideoPlayer({
             chapters={chapters}
             hasCaptions={hasCaptions}
             extra={
-              audioOnly ? (
-                <span className="mr-1 hidden rounded bg-white/10 px-1.5 py-0.5 text-[11px] font-medium text-white/70 lg:inline" title="Leçon audio accompagnée de slides">
-                  Audio + slides
-                </span>
-              ) : null
+              <>
+                {audioOnly ? (
+                  <span className="mr-1 hidden rounded bg-white/10 px-1.5 py-0.5 text-[11px] font-medium text-white/70 lg:inline" title="Leçon audio accompagnée de slides">
+                    Audio + slides
+                  </span>
+                ) : null}
+                {security && <ProtectionBadge info={security} />}
+              </>
             }
           />
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Phase 6 — DRM : indicateur du niveau de protection RÉELLEMENT obtenu par le moteur (jamais supposé).
+ * Matériel (FairPlay, PlayReady SL3000, Widevine L1) → « Protection renforcée active » ; sinon DRM logiciel.
+ */
+function ProtectionBadge({ info }: { info: DrmSecurityInfo }) {
+  const Icon = info.hardware ? ShieldCheck : Shield;
+  const text = info.hardware ? "Protection renforcée active" : "Protection standard";
+  const detail = info.hardware
+    ? `DRM matériel (${info.label}) : la vidéo n'apparaît pas dans les captures et enregistrements d'écran sur cet appareil.`
+    : `DRM logiciel (${info.label}) : la vidéo est chiffrée, mais une capture d'écran reste possible sur cet appareil. Le filigrane nominatif reste actif.`;
+  return (
+    <span
+      className={cx("mr-1 inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium", info.hardware ? "bg-brand-500/20 text-brand-200" : "bg-white/10 text-white/70")}
+      title={detail}
+      aria-label={`${text}. ${detail}`}
+      role="img"
+    >
+      <Icon className="size-3.5" aria-hidden />
+      <span className="hidden lg:inline">{text}</span>
+    </span>
   );
 }
 

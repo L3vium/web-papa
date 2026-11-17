@@ -36,6 +36,8 @@ const LABELS: Record<string, string> = {
   "lesson.cues.propose": "Synchronisation slides appliquée (proposition automatique)",
   // Phase 4 — statistiques
   "stats.refresh": "Statistiques recalculées",
+  // Phase 6 — DRM
+  "video.reencode": "Remplacement de la source vidéo demandé",
 };
 
 // Phase 7 — MCP

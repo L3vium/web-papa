@@ -23,3 +23,6 @@ export * from "./mcp";
 
 // Phase 1 — lecteur
 export * from "./watch";
+
+// Phase 6 — DRM
+export * from "./drm";
