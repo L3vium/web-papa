@@ -6,7 +6,7 @@ import type Stripe from "stripe";
 import { logger } from "firebase-functions";
 import { onRequest } from "firebase-functions/v2/https";
 import { ALL_ACCESS_ENTITLEMENT, FUNCTIONS_REGION } from "@shared/constants";
-import { paths, type Entitlement, type Product } from "@shared/models";
+import { isPurchasableCourse, paths, type Course, type Entitlement, type Product } from "@shared/models";
 import { callable, HttpsError } from "./lib/callable";
 import { adminAuth, db, FieldValue, Timestamp } from "./lib/admin";
 import { audit } from "./lib/audit";
@@ -58,6 +58,8 @@ export const createCheckoutSession = callable(
 
     if (product.kind === "course") {
       if (!product.courseId) throw new HttpsError("failed-precondition", "Cette offre est mal configurée.");
+      const course = (await db.doc(paths.course(product.courseId)).get()).data() as Course | undefined;
+      if (!isPurchasableCourse(course)) throw new HttpsError("not-found", "Cette formation n'est plus proposée à la vente.");
       if (await hasCourseAccess(ctx.uid, product.courseId)) {
         throw new HttpsError("already-exists", "Vous avez déjà accès à cette formation : retrouvez-la dans votre espace.");
       }

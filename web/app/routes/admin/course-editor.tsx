@@ -13,7 +13,7 @@ import { CourseInfoForm } from "~/components/admin/course/CourseInfoForm";
 import { CurriculumEditor } from "~/components/admin/course/CurriculumEditor";
 import { LessonContentEditor } from "~/components/admin/course/LessonContentEditor";
 import { QuizEditor } from "~/components/admin/course/QuizEditor";
-import { LESSON_TYPE_LABELS } from "~/components/admin/course/labels";
+import { COURSE_STATUS_LABELS, LESSON_TYPE_LABELS } from "~/components/admin/course/labels";
 
 export const meta = () => privateMeta("Administration");
 
@@ -60,7 +60,7 @@ export default function AdminCourseEditor() {
         title={c.title}
         description={
           <span className="flex flex-wrap items-center gap-2">
-            <Badge tone={c.published ? "brand" : "neutral"}>{c.published ? "Publiée" : "Brouillon"}</Badge>
+            <Badge tone={COURSE_STATUS_LABELS[c.status]?.tone ?? "neutral"}>{COURSE_STATUS_LABELS[c.status]?.label ?? c.status}</Badge>
             <span>
               {c.lessonCount ?? 0} leçon{(c.lessonCount ?? 0) > 1 ? "s" : ""} publiée{(c.lessonCount ?? 0) > 1 ? "s" : ""} · {formatDuration(c.totalDurationSec ?? 0)}
             </span>

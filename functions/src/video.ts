@@ -14,7 +14,7 @@ import { onTaskDispatched } from "firebase-functions/v2/tasks";
 import { getFunctions } from "firebase-admin/functions";
 import type { HttpsError as HttpsErrorType } from "firebase-functions/v2/https";
 import { FUNCTIONS_REGION, LIMITS } from "@shared/constants";
-import { paths, storagePaths, type Course, type Lesson, type Video } from "@shared/models";
+import { isReadableCourse, paths, storagePaths, type Course, type Lesson, type Video } from "@shared/models";
 import type { PlaybackTokenPayload } from "@shared/api";
 import { callable, HttpsError } from "./lib/callable";
 import { adminAuth, bucket, db, FieldValue, IS_EMULATOR } from "./lib/admin";
@@ -222,7 +222,7 @@ export const getPlayback = callable(
     const [courseSnap, lessonSnap] = await db.getAll(db.doc(paths.course(courseId)), db.doc(paths.lesson(courseId, lessonId)));
     const course = courseSnap.data() as Course | undefined;
     const lesson = lessonSnap.data() as Lesson | undefined;
-    if (!course || !lesson || ((!course.published || !lesson.published) && !ctx.isAdmin)) {
+    if (!course || !lesson || ((!isReadableCourse(course) || !lesson.published) && !ctx.isAdmin)) {
       throw new HttpsError("not-found", "Leçon introuvable.");
     }
     if (lesson.type !== "video" || !lesson.videoId) throw new HttpsError("failed-precondition", "Cette leçon ne contient pas de vidéo.");

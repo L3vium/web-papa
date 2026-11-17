@@ -2,7 +2,7 @@
  * Correction des quiz côté serveur : les réponses (courses/{c}/quizAnswers/{l}) ne quittent jamais le serveur
  * avant la soumission ; la copie est notée par gradeQuiz (fonction pure, testée).
  */
-import { paths, type Course, type Lesson, type Quiz, type QuizAnswers } from "@shared/models";
+import { isReadableCourse, paths, type Course, type Lesson, type Quiz, type QuizAnswers } from "@shared/models";
 import { callable, HttpsError } from "./lib/callable";
 import { db, FieldValue } from "./lib/admin";
 import { hasCourseAccess } from "./lib/access";
@@ -15,7 +15,7 @@ export const submitQuiz = callable("submitQuiz", {}, async ({ courseId, lessonId
   const [courseSnap, lessonSnap] = await db.getAll(db.doc(paths.course(courseId)), db.doc(paths.lesson(courseId, lessonId)));
   const course = courseSnap.data() as Course | undefined;
   const lesson = lessonSnap.data() as Lesson | undefined;
-  if (!course || !lesson || ((!course.published || !lesson.published) && !ctx.isAdmin)) {
+  if (!course || !lesson || ((!isReadableCourse(course) || !lesson.published) && !ctx.isAdmin)) {
     throw new HttpsError("not-found", "Quiz introuvable.");
   }
   if (lesson.type !== "quiz") throw new HttpsError("failed-precondition", "Cette leçon n'est pas un quiz.");

@@ -3,11 +3,12 @@
  */
 import { formatMinutes, type CourseMarketing } from "@shared/catalog";
 import type { LessonType } from "@shared/models";
-import { ChevronDown, CirclePlay, FileText, ListChecks, type LucideIcon } from "lucide-react";
+import { ChevronDown, CirclePlay, FileText, ListChecks, Presentation, type LucideIcon } from "lucide-react";
 import { cx } from "~/components/ui";
 
 const TYPE_META: Record<LessonType, { icon: LucideIcon; label: string }> = {
   video: { icon: CirclePlay, label: "Vidéo" },
+  slides: { icon: Presentation, label: "Support interactif" },
   quiz: { icon: ListChecks, label: "Quiz" },
   text: { icon: FileText, label: "Fiche" },
 };

@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { Link } from "react-router";
 import { paths, type Course, type Lesson } from "@shared/models";
 import { CourseCover, LEVEL_LABEL } from "~/components/app/CourseVisuals";
-import { courseProductId, progressPercent, useAccess, useAllProgress, usePublishedCourses } from "~/components/app/data";
+import { courseProductId, progressPercent, useAccess, useAllProgress, useReadableCourses } from "~/components/app/data";
 import { PageError, PageLoading } from "~/components/app/PageState";
 import { ProgressBar } from "~/components/app/ProgressBar";
 import { Badge, ButtonLink, Card, EmptyState, formatDate, formatDuration } from "~/components/ui";
@@ -20,13 +20,14 @@ function greeting() {
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const courses = usePublishedCourses();
+  const courses = useReadableCourses();
   const access = useAccess();
   const progress = useAllProgress();
 
   const progressById = useMemo(() => new Map(progress.data.map((p) => [p.id, p])), [progress.data]);
   const owned = courses.data.filter((c) => access.hasCourse(c.id));
-  const others = courses.data.filter((c) => !access.hasCourse(c.id));
+  // Suggestions : uniquement le catalogue en vente (pas les formations masquées ou archivées).
+  const others = courses.data.filter((c) => c.status === "published" && !access.hasCourse(c.id));
 
   // Dernière formation consultée (parmi celles encore accessibles).
   const last = useMemo(() => {

@@ -215,7 +215,7 @@ function ProductFormModal({
                 {courses.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.title}
-                    {c.published ? "" : " (brouillon)"}
+                    {c.status === "published" ? "" : ` (${c.status === "draft" ? "brouillon" : c.status === "hidden" ? "masquée" : "archivée"})`}
                   </option>
                 ))}
               </Select>

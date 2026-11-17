@@ -3,14 +3,14 @@ import { ArrowDown, ArrowUp, Pencil, Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { METIERS } from "@shared/catalog";
-import { paths, type Course } from "@shared/models";
+import { COURSE_STATUSES, paths, type Course, type CourseStatus } from "@shared/models";
 import { errorMessage } from "~/lib/api";
 import { db } from "~/lib/firebase";
 import { useQuery, type WithId } from "~/lib/firestore-hooks";
 import { privateMeta } from "~/lib/seo";
-import { Alert, Badge, Button, EmptyState, Field, formatDuration, Input, Spinner } from "~/components/ui";
-import { IconButton, Modal, PageHeader, Section, slugify, SLUG_RE, table, Toggle, useAction } from "~/components/admin/ui";
-import { LEVEL_LABELS, metierName } from "~/components/admin/course/labels";
+import { Alert, Button, EmptyState, Field, formatDuration, Input, Select, Spinner } from "~/components/ui";
+import { IconButton, Modal, PageHeader, Section, slugify, SLUG_RE, table, useAction } from "~/components/admin/ui";
+import { COURSE_STATUS_LABELS, LEVEL_LABELS, metierName } from "~/components/admin/course/labels";
 
 export const meta = () => privateMeta("Administration");
 
@@ -19,11 +19,11 @@ export default function AdminCourses() {
   const [creating, setCreating] = useState(false);
   const { run, isPending } = useAction();
 
-  const togglePublished = (c: WithId<Course>) =>
+  const setStatus = (c: WithId<Course>, status: CourseStatus) =>
     run(
-      () => updateDoc(doc(db(), paths.course(c.id)), { published: !c.published, updatedAt: serverTimestamp() }),
-      c.published ? "Formation dépubliée." : "Formation publiée.",
-      `pub-${c.id}`,
+      () => updateDoc(doc(db(), paths.course(c.id)), { status, updatedAt: serverTimestamp() }),
+      `Statut : ${COURSE_STATUS_LABELS[status].label.toLowerCase()}.`,
+      `status-${c.id}`,
     );
 
   /** Échange avec la voisine puis renumérote 0..n (corrige d'éventuels doublons d'ordre). */
@@ -100,10 +100,19 @@ export default function AdminCourses() {
                     <td className={`${table.td} text-right tabular-nums`}>{c.lessonCount ?? 0}</td>
                     <td className={`${table.td} text-right tabular-nums`}>{formatDuration(c.totalDurationSec ?? 0)}</td>
                     <td className={table.td}>
-                      <div className="flex items-center gap-2">
-                        <Toggle hideLabel label={`Publier « ${c.title} »`} checked={c.published} onChange={() => togglePublished(c)} disabled={isPending(`pub-${c.id}`)} />
-                        <Badge tone={c.published ? "brand" : "neutral"}>{c.published ? "Publiée" : "Brouillon"}</Badge>
-                      </div>
+                      <Select
+                        aria-label={`Statut de « ${c.title} »`}
+                        value={c.status}
+                        onChange={(e) => setStatus(c, e.target.value as CourseStatus)}
+                        disabled={isPending(`status-${c.id}`)}
+                        className="w-40"
+                      >
+                        {COURSE_STATUSES.map((st) => (
+                          <option key={st} value={st}>
+                            {COURSE_STATUS_LABELS[st].label}
+                          </option>
+                        ))}
+                      </Select>
                     </td>
                     <td className={`${table.td} text-right`}>
                       <Link to={`/admin/formations/${c.id}`} className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline">
@@ -161,7 +170,7 @@ function CreateCourseModal({ open, onClose, nextOrder }: { open: boolean; onClos
         description: "",
         metier: METIERS[0]?.slug ?? "",
         level: "debutant",
-        published: false,
+        status: "draft",
         order: nextOrder,
         lessonCount: 0,
         totalDurationSec: 0,

@@ -1,11 +1,12 @@
 /**
  * Hooks de données de l'espace membre (catalogue, droits, progression).
- * Les requêtes respectent les règles Firestore : filtres `published == true` obligatoires côté élève.
+ * Les requêtes respectent les règles Firestore : côté élève, filtre obligatoire sur `status` (formations)
+ * et `published == true` (leçons).
  */
 import { arrayUnion, collection, doc, orderBy, query, serverTimestamp, setDoc, where } from "firebase/firestore";
 import { useMemo } from "react";
 import { ALL_ACCESS_ENTITLEMENT } from "@shared/constants";
-import { paths, type Course, type CourseModule, type CourseProgress, type Entitlement, type Lesson } from "@shared/models";
+import { paths, READABLE_COURSE_STATUSES, type Course, type CourseModule, type CourseProgress, type Entitlement, type Lesson } from "@shared/models";
 import { useAuth } from "~/lib/auth";
 import { db } from "~/lib/firebase";
 import { useDocument, useQuery, type WithId } from "~/lib/firestore-hooks";
@@ -57,8 +58,12 @@ export function useAccess(): Access {
 
 /* ── Catalogue ── */
 
-export function usePublishedCourses() {
-  return useQuery<Course>(() => query(collection(db(), paths.courses()), where("published", "==", true), orderBy("order")), []);
+/** Formations lisibles par un élève : au catalogue, masquées ou archivées (les acheteurs gardent l'accès). */
+export function useReadableCourses() {
+  return useQuery<Course>(
+    () => query(collection(db(), paths.courses()), where("status", "in", [...READABLE_COURSE_STATUSES]), orderBy("order")),
+    [],
+  );
 }
 
 export function useCourseOutline(courseId: string | null) {

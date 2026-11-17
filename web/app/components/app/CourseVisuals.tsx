@@ -1,4 +1,4 @@
-import { CheckCircle2, FileText, Lock, PlayCircle, HelpCircle } from "lucide-react";
+import { CheckCircle2, FileText, HelpCircle, Lock, PlayCircle, Presentation } from "lucide-react";
 import type { CourseLevel, LessonType } from "@shared/models";
 import { cx } from "~/components/ui";
 
@@ -10,12 +10,13 @@ export const LEVEL_LABEL: Record<CourseLevel, string> = {
 
 export const LESSON_TYPE_LABEL: Record<LessonType, string> = {
   video: "Vidéo",
+  slides: "Support interactif",
   text: "Lecture",
   quiz: "Quiz",
 };
 
 export function LessonTypeIcon({ type, className }: { type: LessonType; className?: string }) {
-  const Icon = type === "video" ? PlayCircle : type === "quiz" ? HelpCircle : FileText;
+  const Icon = type === "video" ? PlayCircle : type === "quiz" ? HelpCircle : type === "slides" ? Presentation : FileText;
   return <Icon className={cx("shrink-0", className ?? "size-4")} aria-hidden />;
 }
 

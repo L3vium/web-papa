@@ -33,14 +33,26 @@ beforeEach(async () => {
   await env.clearFirestore();
   await seed({
     "config/site": { forumAccess: "paid", maintenance: false },
-    "courses/pub": { slug: "pub", title: "Publié", published: true },
-    "courses/draft": { slug: "draft", title: "Brouillon", published: false },
+    "courses/pub": { slug: "pub", title: "Publié", status: "published", order: 0 },
+    "courses/draft": { slug: "draft", title: "Brouillon", status: "draft", order: 1 },
+    "courses/old": { slug: "old", title: "Archivé", status: "archived", order: 2 },
+    "courses/legacy": { slug: "legacy", title: "Sans statut", published: true, order: 3 },
+    "courses/draft/lessons/d1": { moduleId: "m1", title: "Brouillon", order: 0, type: "text", freePreview: true, published: true },
+    "courses/draft/decks/d1": { title: "Deck brouillon", slideCount: 0 },
     "courses/pub/lessons/l1": { moduleId: "m1", title: "Leçon 1", order: 1, type: "text", freePreview: false, published: true },
     "courses/pub/lessons/free": { moduleId: "m1", title: "Aperçu", order: 0, type: "text", freePreview: true, published: true },
     "courses/pub/content/l1": { body: "secret", resources: [] },
     "courses/pub/content/free": { body: "gratuit", resources: [] },
     "courses/pub/quizzes/l1": { questions: [], passPercent: 70 },
     "courses/pub/quizAnswers/l1": { answers: { q1: ["a"] }, explanations: {} },
+    "courses/pub/decks/l1": { title: "Support", slideCount: 1 },
+    "courses/pub/decks/l1/slides/s1": { order: 0, elements: [], notes: "" },
+    "courses/pub/decks/free": { title: "Support gratuit", slideCount: 1 },
+    "courses/pub/decks/free/slides/s1": { order: 0, elements: [], notes: "" },
+    "transcripts/v1": { status: "ready", language: "fr-FR", segments: [] },
+    "videoStats/v1": { courseId: "pub", lessonId: "l1", viewers: {}, rewatches: {} },
+    "videoStats/v1/days/2026-11-17": { viewers: {}, rewatches: {} },
+    "users/buyer/watch/v1": { courseId: "pub", lessonId: "l1", counts: [1, 2] },
     "videoKeys/v1": { keyB64: "AAAA" },
     "users/buyer/entitlements/pub": { type: "course", courseId: "pub", active: true, source: "stripe" },
     "users/subscriber/entitlements/all": { type: "subscription", active: true, source: "stripe" },
@@ -55,10 +67,52 @@ beforeEach(async () => {
 });
 
 describe("catalogue", () => {
-  it("cours publié lisible par tous, brouillon non", async () => {
+  it("cours publié ou archivé lisible par tous, brouillon (ou sans statut) non", async () => {
     await assertSucceeds(getDoc(doc(anon(), "courses/pub")));
+    await assertSucceeds(getDoc(doc(anon(), "courses/old")));
     await assertFails(getDoc(doc(anon(), "courses/draft")));
+    await assertFails(getDoc(doc(anon(), "courses/legacy")));
     await assertSucceeds(getDoc(doc(adminDb(), "courses/draft")));
+  });
+
+  it("liste du catalogue : filtre sur le statut obligatoire", async () => {
+    const courses = collection(anon(), "courses");
+    await assertSucceeds(getDocs(query(courses, where("status", "==", "published"))));
+    await assertSucceeds(getDocs(query(courses, where("status", "in", ["published", "hidden", "archived"]))));
+    await assertFails(getDocs(courses));
+    await assertFails(getDocs(query(courses, where("status", "in", ["published", "draft"]))));
+  });
+
+  it("le contenu d'une formation en brouillon reste fermé, même en aperçu gratuit", async () => {
+    await assertFails(getDoc(doc(user("nobody"), "courses/draft/lessons/d1")));
+    await assertFails(getDoc(doc(user("nobody"), "courses/draft/decks/d1")));
+  });
+
+  it("supports (decks) : mêmes droits que le contenu de la leçon", async () => {
+    await assertFails(getDoc(doc(anon(), "courses/pub/decks/l1")));
+    await assertFails(getDocs(collection(user("nobody"), "courses/pub/decks/l1/slides")));
+    await assertSucceeds(getDocs(collection(user("buyer"), "courses/pub/decks/l1/slides")));
+    await assertSucceeds(getDoc(doc(user("subscriber"), "courses/pub/decks/l1")));
+    await assertSucceeds(getDocs(collection(user("nobody"), "courses/pub/decks/free/slides")));
+    await assertFails(setDoc(doc(user("buyer"), "courses/pub/decks/l1/slides/s2"), { order: 1, elements: [] }));
+    await assertSucceeds(setDoc(doc(adminDb(), "courses/pub/decks/l1/slides/s2"), { order: 1, elements: [], notes: "" }));
+    await assertFails(setDoc(doc(adminDb(), "courses/pub/decks/l1/slides/s3"), { order: "1", elements: [] }));
+  });
+
+  it("retranscriptions et statistiques d'audience : admin uniquement", async () => {
+    await assertFails(getDoc(doc(user("buyer"), "transcripts/v1")));
+    await assertSucceeds(getDoc(doc(adminDb(), "transcripts/v1")));
+    await assertSucceeds(setDoc(doc(adminDb(), "transcripts/v1"), { status: "ready", language: "fr-FR", segments: [], edited: true }));
+    await assertFails(getDoc(doc(user("buyer"), "videoStats/v1")));
+    await assertFails(getDoc(doc(user("buyer"), "videoStats/v1/days/2026-11-17")));
+    await assertSucceeds(getDoc(doc(adminDb(), "videoStats/v1/days/2026-11-17")));
+    await assertFails(setDoc(doc(adminDb(), "videoStats/v1"), { viewers: {} }));
+  });
+
+  it("suivi de visionnage : lisible par l'élève, jamais écrit par le client", async () => {
+    await assertSucceeds(getDoc(doc(user("buyer"), "users/buyer/watch/v1")));
+    await assertFails(getDoc(doc(user("other"), "users/buyer/watch/v1")));
+    await assertFails(setDoc(doc(user("buyer"), "users/buyer/watch/v1"), { counts: [9, 9, 9] }));
   });
 
   it("contenu réservé aux ayants droit (achat ou abonnement actif)", async () => {
@@ -86,12 +140,13 @@ describe("catalogue", () => {
   });
 
   it("écriture catalogue : admin avec MFA uniquement", async () => {
-    const course = { slug: "new", title: "Nouveau", published: false };
+    const course = { slug: "new", title: "Nouveau", status: "draft" };
     await assertFails(setDoc(doc(user("member", { member: true }), "courses/new"), course));
     await assertFails(setDoc(doc(user("admin", { admin: true }), "courses/new"), course)); // pas de MFA
     await assertSucceeds(setDoc(doc(user("admin", { admin: true, firebase: { sign_in_second_factor: "totp" } }), "courses/new"), course));
     await assertSucceeds(setDoc(doc(adminDb(), "courses/new2"), { ...course, slug: "new2" }));
     await assertFails(setDoc(doc(adminDb(), "courses/new3"), { ...course, slug: "autre" }));
+    await assertFails(setDoc(doc(adminDb(), "courses/new4"), { ...course, slug: "new4", status: "en-ligne" }));
   });
 });
 

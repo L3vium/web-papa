@@ -1,12 +1,12 @@
 import { deleteField, doc, serverTimestamp, updateDoc } from "firebase/firestore";
 import { useState, type FormEvent } from "react";
 import { METIERS } from "@shared/catalog";
-import { paths, type Course, type CourseLevel } from "@shared/models";
+import { COURSE_DOMAINS, COURSE_STATUSES, paths, type Course, type CourseDomain, type CourseLevel, type CourseStatus } from "@shared/models";
 import { db } from "~/lib/firebase";
 import type { WithId } from "~/lib/firestore-hooks";
 import { Button, Field, Input, Select, Textarea } from "~/components/ui";
-import { Section, Toggle, useAction } from "~/components/admin/ui";
-import { LEVEL_LABELS } from "./labels";
+import { Section, useAction } from "~/components/admin/ui";
+import { COURSE_DOMAIN_LABELS, COURSE_STATUS_LABELS, LEVEL_LABELS } from "./labels";
 
 export function CourseInfoForm({ course }: { course: WithId<Course> }) {
   const [form, setForm] = useState({
@@ -16,7 +16,9 @@ export function CourseInfoForm({ course }: { course: WithId<Course> }) {
     metier: course.metier ?? "",
     level: course.level ?? "debutant",
     coverUrl: course.coverUrl ?? "",
-    published: !!course.published,
+    status: (course.status ?? "draft") as CourseStatus,
+    domain: (course.domain ?? "") as CourseDomain | "",
+    competencies: (course.competencies ?? []).join(", "),
     order: String(course.order ?? 0),
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -34,6 +36,8 @@ export function CourseInfoForm({ course }: { course: WithId<Course> }) {
     if (form.coverUrl && !/^https:\/\/\S+$/.test(form.coverUrl.trim())) errs.coverUrl = "URL https:// attendue.";
     const order = Number(form.order);
     if (!Number.isInteger(order) || order < 0) errs.order = "Entier positif attendu.";
+    const competencies = [...new Set(form.competencies.split(",").map((c) => c.trim()).filter(Boolean))];
+    if (competencies.length > 12 || competencies.some((c) => c.length > 40)) errs.competencies = "12 compétences maximum, 40 caractères chacune.";
     setErrors(errs);
     if (Object.keys(errs).length) return;
 
@@ -46,7 +50,9 @@ export function CourseInfoForm({ course }: { course: WithId<Course> }) {
           metier: form.metier,
           level: form.level,
           coverUrl: form.coverUrl.trim() || deleteField(),
-          published: form.published,
+          status: form.status,
+          domain: form.domain || deleteField(),
+          competencies,
           order,
           updatedAt: serverTimestamp(),
         }),
@@ -111,14 +117,28 @@ export function CourseInfoForm({ course }: { course: WithId<Course> }) {
           <Field label="Ordre d'affichage" htmlFor="c-order" error={errors.order}>
             <Input id="c-order" type="number" min={0} step={1} value={form.order} onChange={(e) => set("order", e.target.value)} />
           </Field>
-          <div className="md:col-span-2">
-            <Toggle
-              label="Publiée"
-              description="Visible dans le catalogue et accessible aux ayants droit. Les leçons doivent aussi être publiées individuellement."
-              checked={form.published}
-              onChange={(v) => set("published", v)}
-            />
-          </div>
+          <Field label="Pôle" htmlFor="c-domain" hint="Rattache la formation à une page pilier du catalogue.">
+            <Select id="c-domain" value={form.domain} onChange={(e) => set("domain", e.target.value as CourseDomain | "")}>
+              <option value="">—</option>
+              {COURSE_DOMAINS.map((d) => (
+                <option key={d} value={d}>
+                  {COURSE_DOMAIN_LABELS[d]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Compétences évaluées" htmlFor="c-comp" error={errors.competencies} hint="Séparées par des virgules, ex. : LCB-FT, Sanctions, KYC.">
+            <Input id="c-comp" value={form.competencies} onChange={(e) => set("competencies", e.target.value)} />
+          </Field>
+          <Field label="Statut" htmlFor="c-status" hint={`${COURSE_STATUS_LABELS[form.status].hint} Les leçons doivent aussi être publiées individuellement.`}>
+            <Select id="c-status" value={form.status} onChange={(e) => set("status", e.target.value as CourseStatus)}>
+              {COURSE_STATUSES.map((st) => (
+                <option key={st} value={st}>
+                  {COURSE_STATUS_LABELS[st].label}
+                </option>
+              ))}
+            </Select>
+          </Field>
         </div>
       </Section>
     </form>

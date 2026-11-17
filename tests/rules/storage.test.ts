@@ -27,6 +27,12 @@ beforeEach(async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
     await setDoc(doc(ctx.firestore(), "users/buyer/entitlements/pub"), { type: "course", courseId: "pub", active: true });
     await uploadBytes(ref(ctx.storage(), "resources/pub/guide.pdf"), bytes, { contentType: "application/pdf" });
+    const fs = ctx.firestore();
+    await setDoc(doc(fs, "courses/pub"), { slug: "pub", title: "Publié", status: "published" });
+    await setDoc(doc(fs, "courses/pub/lessons/l1"), { type: "slides", freePreview: false, published: true });
+    await setDoc(doc(fs, "courses/pub/lessons/free"), { type: "slides", freePreview: true, published: true });
+    await uploadBytes(ref(ctx.storage(), "deck-assets/pub/l1/chart.png"), bytes, { contentType: "image/png" });
+    await uploadBytes(ref(ctx.storage(), "deck-assets/pub/free/chart.png"), bytes, { contentType: "image/png" });
   });
 });
 
@@ -48,6 +54,20 @@ describe("storage", () => {
     await assertFails(getBytes(ref(storageOf(null), "resources/pub/guide.pdf")));
     await assertFails(getBytes(ref(storageOf("nobody"), "resources/pub/guide.pdf")));
     await assertSucceeds(getBytes(ref(storageOf("buyer"), "resources/pub/guide.pdf")));
+  });
+
+  it("images des supports : ayants droit, ou aperçu gratuit pour un compte connecté", async () => {
+    await assertFails(getBytes(ref(storageOf(null), "deck-assets/pub/free/chart.png")));
+    await assertSucceeds(getBytes(ref(storageOf("nobody"), "deck-assets/pub/free/chart.png")));
+    await assertFails(getBytes(ref(storageOf("nobody"), "deck-assets/pub/l1/chart.png")));
+    await assertSucceeds(getBytes(ref(storageOf("buyer"), "deck-assets/pub/l1/chart.png")));
+  });
+
+  it("images des supports : envoi par l'admin, images uniquement", async () => {
+    const admin = storageOf("admin", { admin: true, mfaExempt: true });
+    await assertSucceeds(uploadBytes(ref(admin, "deck-assets/pub/l1/new.webp"), bytes, { contentType: "image/webp" }));
+    await assertFails(uploadBytes(ref(admin, "deck-assets/pub/l1/page.html"), bytes, { contentType: "text/html" }));
+    await assertFails(uploadBytes(ref(storageOf("buyer"), "deck-assets/pub/l1/x.png"), bytes, { contentType: "image/png" }));
   });
 
   it("tout le reste est refusé", async () => {

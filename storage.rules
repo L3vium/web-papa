@@ -52,6 +52,24 @@ service firebase.storage {
       allow delete: if isAdmin();
     }
 
+    // Images des supports (decks) : mêmes droits que la leçon (ayants droit, ou aperçu gratuit publié).
+    match /deck-assets/{courseId}/{lessonId}/{fileName} {
+      function lessonIsFreePreview() {
+        let course = /databases/(default)/documents/courses/$(courseId);
+        let lesson = /databases/(default)/documents/courses/$(courseId)/lessons/$(lessonId);
+        return firestore.exists(lesson)
+          && firestore.get(lesson).data.freePreview == true
+          && firestore.get(lesson).data.published == true
+          && firestore.get(course).data.get('status', 'draft') in ['published', 'hidden', 'archived'];
+      }
+      allow read: if signedIn() && !isBanned()
+        && (isAdmin() || activeEntitlement(courseId) || activeEntitlement('all') || lessonIsFreePreview());
+      allow write: if isAdmin()
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/(png|jpeg|webp|gif|avif)');
+      allow delete: if isAdmin();
+    }
+
     // Repli sans R2 (dev/émulateur) : segments HLS CHIFFRÉS, inutilisables sans la clé servie par /api/video-key.
     match /hls/{videoId}/{file=**} {
       allow read: if true;

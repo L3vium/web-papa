@@ -9,7 +9,7 @@ import { callFn, errorMessage } from "~/lib/api";
 import { useAuth } from "~/lib/auth";
 import { db } from "~/lib/firebase";
 import { useQuery } from "~/lib/firestore-hooks";
-import { useAccess, usePublishedCourses } from "../data";
+import { useAccess, useReadableCourses } from "../data";
 import { AccountSection } from "./Section";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -36,7 +36,7 @@ export function BillingSection() {
   const { user } = useAuth();
   const uid = user!.uid;
   const access = useAccess();
-  const courses = usePublishedCourses();
+  const courses = useReadableCourses();
   const products = useQuery<Product>(() => collection(db(), paths.products()), []);
   const orders = useQuery<Order>(() => query(collection(db(), paths.orders()), where("uid", "==", uid), orderBy("createdAt", "desc"), limit(50)), [uid]);
   const [busy, setBusy] = useState(false);

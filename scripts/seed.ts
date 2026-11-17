@@ -14,6 +14,7 @@ import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { COURSES } from "../shared/src/catalog";
 import { toKeywords } from "../shared/src/api";
 import type { QuizQuestion } from "../shared/src/models";
+import { DEMO_CUES, DEMO_DECK_SLIDES } from "./demo-deck";
 
 /** Mot de passe commun aux comptes de démo — ÉMULATEUR UNIQUEMENT. */
 const DEV_PASSWORD = "Demo-Finance-2026!";
@@ -350,7 +351,7 @@ for (const [ci, c] of COURSES.entries()) {
       description: c.promise,
       metier: c.metier,
       level: c.level,
-      published: true,
+      status: "published",
       order: ci,
       lessonCount: allLessons.length,
       totalDurationSec: allLessons.reduce((n, l) => n + l.durationMin * 60, 0),
@@ -392,6 +393,34 @@ for (const [ci, c] of COURSES.entries()) {
       lessonsSeeded++;
     }
   }
+}
+
+/* ─────────────── Support interactif synchronisé (démo du lecteur) ─────────────── */
+
+const DEMO_COURSE = "risk-management-conformite";
+const DEMO_LESSON = "m1-l1";
+let deckSeeded = false;
+if (COURSES.some((c) => c.slug === DEMO_COURSE)) {
+  const courseRef = db.doc(`courses/${DEMO_COURSE}`);
+  const deckRef = courseRef.collection("decks").doc(DEMO_LESSON);
+  // Remplace intégralement les slides (identifiants fixes s0…sN, suppression des slides en trop).
+  const old = await deckRef.collection("slides").listDocuments();
+  await Promise.all(old.map((d) => d.delete()));
+  await deckRef.set({
+    title: "La carte des risques bancaires",
+    theme: { primary: "#0b1f3a", accent: "#0f9d75", background: "#ffffff", text: "#14213d" },
+    slideCount: DEMO_DECK_SLIDES.length,
+  });
+  await Promise.all(DEMO_DECK_SLIDES.map((slide, i) => deckRef.collection("slides").doc(`s${i}`).set(slide)));
+  await courseRef.collection("lessons").doc(DEMO_LESSON).set(
+    { layout: "presenter", hasDeck: true, cues: DEMO_CUES, hasExercise: true },
+    { merge: true },
+  );
+  // Exercice de fin de vidéo, chronométré (90 s).
+  const { quiz, key } = buildQuiz(DEMO_COURSE, 0);
+  await courseRef.collection("quizzes").doc(DEMO_LESSON).set({ ...quiz, timeLimitSec: 90 });
+  await courseRef.collection("quizAnswers").doc(DEMO_LESSON).set(key);
+  deckSeeded = true;
 }
 
 /* ───────────────────────────── Produits ───────────────────────────── */
@@ -778,7 +807,7 @@ for (const u of users) {
 
 console.log(`
 ✔ Seed terminé (projet ${PROJECT_ID}, émulateurs)
-  • ${COURSES.length} formations, ${lessonsSeeded} leçons, ${quizzesSeeded} quiz
+  • ${COURSES.length} formations, ${lessonsSeeded} leçons, ${quizzesSeeded} quiz${deckSeeded ? `, 1 support synchronisé (${DEMO_COURSE}/${DEMO_LESSON})` : ""}
   • ${products.length} produits (${withStripe ? "prix Stripe de TEST" : "identifiants Stripe fictifs price_dev_…"})
   • ${categories.length} catégories et ${threads.length} fils de forum
   • Comptes : ${users.map((u) => u.email).join(", ")}

@@ -26,16 +26,42 @@ export interface SiteConfig {
 
 export type CourseLevel = "debutant" | "intermediaire" | "avance";
 
-/** courses/{courseId} — courseId === slug. Lecture publique si publié. */
+/**
+ * Cycle de vie d'une formation :
+ *  - draft     : en préparation, visible uniquement par l'admin ;
+ *  - published : au catalogue, achetable ;
+ *  - hidden    : hors catalogue (lien direct seulement, non indexé), les acheteurs gardent l'accès ;
+ *  - archived  : retirée de la vente, les acheteurs gardent l'accès.
+ */
+export const COURSE_STATUSES = ["draft", "published", "hidden", "archived"] as const;
+export type CourseStatus = (typeof COURSE_STATUSES)[number];
+/** Statuts lisibles par les non-admins (fiche, plan de cours). */
+export const READABLE_COURSE_STATUSES = ["published", "hidden", "archived"] as const satisfies readonly CourseStatus[];
+/** Statuts pour lesquels la formation peut être achetée à l'unité. */
+export const PURCHASABLE_COURSE_STATUSES = ["published", "hidden"] as const satisfies readonly CourseStatus[];
+
+export const isReadableCourse = (c: Pick<Course, "status"> | undefined | null): boolean =>
+  !!c && (READABLE_COURSE_STATUSES as readonly string[]).includes(c.status);
+export const isPurchasableCourse = (c: Pick<Course, "status"> | undefined | null): boolean =>
+  !!c && (PURCHASABLE_COURSE_STATUSES as readonly string[]).includes(c.status);
+
+/** Pôles thématiques du catalogue bancaire. */
+export const COURSE_DOMAINS = ["risques", "conformite", "rse"] as const;
+export type CourseDomain = (typeof COURSE_DOMAINS)[number];
+
+/** courses/{courseId} — courseId === slug. Lecture publique sauf brouillon. */
 export interface Course {
   slug: string;
   title: string;
   subtitle: string;
   description: string;
   metier: string; // slug d'un métier (voir shared/src/catalog.ts)
+  domain?: CourseDomain;
+  /** Compétences évaluées (ex. « LCB-FT », « Bâle III ») — alimentent la maîtrise par compétence. */
+  competencies?: string[];
   level: CourseLevel;
   coverUrl?: string;
-  published: boolean;
+  status: CourseStatus;
   order: number;
   lessonCount: number;
   totalDurationSec: number;
@@ -48,7 +74,24 @@ export interface CourseModule {
   order: number;
 }
 
-export type LessonType = "video" | "quiz" | "text";
+export const LESSON_TYPES = ["video", "slides", "quiz", "text"] as const;
+export type LessonType = (typeof LESSON_TYPES)[number];
+
+/**
+ * Mise en page d'une leçon vidéo :
+ *  - talking-head : la vidéo occupe la scène ;
+ *  - presenter    : le support (deck) occupe la scène, la vidéo du formateur est en vignette ;
+ *  - voice-slides : le support occupe la scène, la vidéo n'apporte que la voix (pas d'image).
+ */
+export const LESSON_LAYOUTS = ["talking-head", "presenter", "voice-slides"] as const;
+export type LessonLayout = (typeof LESSON_LAYOUTS)[number];
+
+/** Point de synchronisation vidéo → support : à `t` secondes, afficher la slide `slide` à l'étape `step`. */
+export interface SlideCue {
+  t: number;
+  slide: number;
+  step: number;
+}
 
 /** courses/{courseId}/lessons/{lessonId} — métadonnées publiques (plan de cours). */
 export interface Lesson {
@@ -60,6 +103,14 @@ export interface Lesson {
   freePreview: boolean;
   published: boolean;
   videoId?: string;
+  /** Leçons vidéo uniquement (défaut : talking-head). */
+  layout?: LessonLayout;
+  /** Un deck existe à courses/{c}/decks/{lessonId}. */
+  hasDeck?: boolean;
+  /** Synchronisation vidéo → deck, triée par `t` croissant. */
+  cues?: SlideCue[];
+  /** Exercice proposé en fin de vidéo (questions dans courses/{c}/quizzes/{lessonId}). */
+  hasExercise?: boolean;
 }
 
 /** courses/{courseId}/content/{lessonId} — réservé aux ayants droit (ou aperçu gratuit). */
@@ -82,6 +133,8 @@ export interface QuizQuestion {
 export interface Quiz {
   questions: QuizQuestion[];
   passPercent: number;
+  /** Temps imparti (secondes), contrôlé côté serveur. Absent ou null = pas de minuteur. */
+  timeLimitSec?: number | null;
 }
 /** courses/{courseId}/quizAnswers/{lessonId} — admin uniquement, jamais lisible par un élève. */
 export interface QuizAnswers {
@@ -109,6 +162,65 @@ export interface Video {
   updatedAt?: Ts;
   createdBy: string;
 }
+/** Segment de retranscription (secondes depuis le début de la vidéo). */
+export interface TranscriptSegment {
+  start: number;
+  end: number;
+  text: string;
+}
+/**
+ * transcripts/{videoId} — écrit par le pipeline / l'admin, jamais lu directement par un élève :
+ * il est servi par getPlayback, après le contrôle d'accès.
+ */
+export interface Transcript {
+  status: "pending" | "processing" | "ready" | "error";
+  language: string; // BCP-47, ex. "fr-FR"
+  segments: TranscriptSegment[];
+  error?: string;
+  /** true dès qu'un humain a relu/corrigé le texte (l'auto-transcription ne l'écrase plus). */
+  edited?: boolean;
+  updatedAt?: Ts;
+}
+
+/* ───────────────────────────── Audience ───────────────────────────── */
+
+/** Granularité des statistiques d'audience (secondes par tranche). */
+export const WATCH_BUCKET_SEC = 5;
+
+/**
+ * users/{uid}/watch/{videoId} — serveur uniquement. `counts[i]` = nombre de passages de l'élève
+ * sur la tranche i (0 = jamais vue, 1 = vue une fois, ≥ 2 = revue).
+ */
+export interface UserWatchState {
+  courseId: string;
+  lessonId: string;
+  counts: number[];
+  watchedSec: number;
+  completed: boolean;
+  updatedAt: Ts;
+}
+
+/**
+ * videoStats/{videoId} (totaux) et videoStats/{videoId}/days/{yyyy-mm-dd} (par jour) — serveur
+ * uniquement, lisible par les admins. Maps indexées par numéro de tranche de WATCH_BUCKET_SEC secondes
+ * (des maps et non des tableaux, pour pouvoir incrémenter atomiquement `viewers.12`) :
+ *  - viewers[i] : nombre d'élèves distincts ayant vu la tranche i au moins une fois (courbe d'attention) ;
+ *  - rewatches[i] : nombre de revisionnages de la tranche i (carte de chaleur).
+ */
+export interface VideoStats {
+  courseId: string;
+  lessonId: string;
+  durationSec: number;
+  viewers: Record<string, number>;
+  rewatches: Record<string, number>;
+  /** Élèves distincts ayant lancé la vidéo. */
+  uniqueViewers: number;
+  /** Élèves distincts ayant atteint le seuil de complétion. */
+  completions: number;
+  watchedSec: number;
+  updatedAt?: Ts;
+}
+
 /** videoKeys/{videoId} — serveur uniquement (aucun accès client, même admin). */
 export interface VideoKey {
   keyB64: string;
@@ -303,6 +415,13 @@ export const paths = {
   lessonContent: (c: string, l: string) => `courses/${c}/content/${l}`,
   quiz: (c: string, l: string) => `courses/${c}/quizzes/${l}`,
   quizAnswers: (c: string, l: string) => `courses/${c}/quizAnswers/${l}`,
+  deck: (c: string, l: string) => `courses/${c}/decks/${l}`,
+  slides: (c: string, l: string) => `courses/${c}/decks/${l}/slides`,
+  slide: (c: string, l: string, s: string) => `courses/${c}/decks/${l}/slides/${s}`,
+  transcript: (v: string) => `transcripts/${v}`,
+  videoStats: (v: string) => `videoStats/${v}`,
+  videoStatsDay: (v: string, day: string) => `videoStats/${v}/days/${day}`,
+  userWatch: (u: string, v: string) => `users/${u}/watch/${v}`,
   videos: () => "videos",
   video: (v: string) => `videos/${v}`,
   videoKey: (v: string) => `videoKeys/${v}`,
@@ -330,4 +449,5 @@ export const storagePaths = {
   rawVideo: (videoId: string) => `uploads/raw/${videoId}/source`,
   avatar: (uid: string) => `avatars/${uid}/avatar`,
   resource: (courseId: string, file: string) => `resources/${courseId}/${file}`,
+  deckAsset: (courseId: string, lessonId: string, file: string) => `deck-assets/${courseId}/${lessonId}/${file}`,
 } as const;
