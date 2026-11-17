@@ -20,11 +20,12 @@ export default defineConfig({
     proxy: {
       "/api/video-key": {
         target: FUNCTIONS_ORIGIN,
-        rewrite: () => "/demo-papa/europe-west1/videoKey",
+        // Conserver la query (?v=…) : la fonction vérifie que v correspond au jeton.
+        rewrite: (path: string) => path.replace(/^\/api\/video-key/, "/demo-papa/europe-west1/videoKey"),
       },
       "/api/stripe-webhook": {
         target: FUNCTIONS_ORIGIN,
-        rewrite: () => "/demo-papa/europe-west1/stripeWebhook",
+        rewrite: (path: string) => path.replace(/^\/api\/stripe-webhook/, "/demo-papa/europe-west1/stripeWebhook"),
       },
       // Phase 7 — MCP : serveur MCP + OAuth (MCP Inspector sur http://localhost:5173/api/mcp).
       ...Object.fromEntries(
