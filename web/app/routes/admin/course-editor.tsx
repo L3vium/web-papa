@@ -35,7 +35,8 @@ export default function AdminCourseEditor() {
     const rank = new Map(modules.data.map((m, i) => [m.id, i]));
     return [...lessons.data].sort((a, b) => (rank.get(a.moduleId) ?? 999) - (rank.get(b.moduleId) ?? 999) || a.order - b.order);
   }, [modules.data, lessons.data]);
-  const quizLessons = ordered.filter((l) => l.type === "quiz");
+  // Phase 3 — exercices : les exercices de fin de vidéo (hasExercise) s'éditent comme des quiz.
+  const quizLessons = ordered.filter((l) => l.type === "quiz" || l.hasExercise === true);
 
   const go = (next: Tab, lessonId?: string | null) => {
     const p = new URLSearchParams();

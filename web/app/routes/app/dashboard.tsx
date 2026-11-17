@@ -6,6 +6,7 @@ import { CourseCover, LEVEL_LABEL } from "~/components/app/CourseVisuals";
 import { courseProductId, progressPercent, useAccess, useAllProgress, useReadableCourses } from "~/components/app/data";
 import { PageError, PageLoading } from "~/components/app/PageState";
 import { ProgressBar } from "~/components/app/ProgressBar";
+import { MasteryCard, WeeklyGoalCard } from "~/components/app/ProgressionCards";
 import { Badge, ButtonLink, Card, EmptyState, formatDate, formatDuration } from "~/components/ui";
 import { useAuth } from "~/lib/auth";
 import { useDocument, type WithId } from "~/lib/firestore-hooks";
@@ -69,6 +70,14 @@ export default function Dashboard() {
         </div>
         <SubscriptionCard />
       </div>
+
+      {/* Phase 3 — exercices : progression professionnelle */}
+      {owned.length > 0 && (
+        <section aria-label="Ma progression" className="grid gap-6 md:grid-cols-2">
+          <WeeklyGoalCard progress={progress.data} />
+          <MasteryCard />
+        </section>
+      )}
 
       <section aria-labelledby="mes-formations">
         <div className="mb-4 flex items-end justify-between gap-4">

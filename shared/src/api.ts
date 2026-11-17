@@ -4,8 +4,18 @@
  */
 import { z } from "zod";
 import { FORUM_ACCESS_LEVELS, LIMITS } from "./constants";
+// Phase 3 — exercices
+import { REVIEW_TEXT_MAX, type QuestionSolution } from "./models";
 
 const id = z.string().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/, "Identifiant invalide");
+
+// Phase 3 — exercices : réponse soumise selon le type de question (options / ordre / valeur, ou couples clé → valeur).
+const submittedAnswer = z.union([
+  z.array(z.string().max(500)).max(50),
+  z
+    .record(z.string().max(64), z.string().max(500))
+    .refine((o) => Object.keys(o).length <= 100, "Trop de réponses pour une question."),
+]);
 
 export const schemas = {
   /* ── Paiement ── */
@@ -21,7 +31,11 @@ export const schemas = {
   submitQuiz: z.object({
     courseId: id,
     lessonId: id,
-    answers: z.record(z.string().max(64), z.array(z.string().max(64)).max(20)),
+    answers: z
+      .record(z.string().max(64), submittedAnswer)
+      .refine((o) => Object.keys(o).length <= 200, "Trop de questions."),
+    /** Tentative ouverte par startQuizAttempt (obligatoire pour un quiz minuté). */
+    attemptId: id.optional(),
   }),
 
   /* ── Compte ── */
@@ -108,6 +122,17 @@ export const schemas = {
   adminCreateVideo: z.object({ title: z.string().trim().min(2).max(140) }),
   adminDeleteVideo: z.object({ videoId: id }),
   adminStats: z.object({}),
+
+  // Phase 3 — exercices
+  startQuizAttempt: z.object({ courseId: id, lessonId: id }),
+  setWeeklyGoal: z.object({ lessonsPerWeek: z.number().int().min(0).max(20) }),
+  issueCertificate: z.object({ courseId: id }),
+  submitReview: z.object({
+    courseId: id,
+    rating: z.number().int().min(1).max(5),
+    text: z.string().trim().max(REVIEW_TEXT_MAX).default(""),
+  }),
+  adminModerateReview: z.object({ courseId: id, uid: id, hidden: z.boolean() }),
 } as const;
 
 export type FnName = keyof typeof schemas;
@@ -129,7 +154,15 @@ export interface FnOutputs {
     score: number;
     total: number;
     passed: boolean;
-    corrections: { questionId: string; correct: boolean; correctOptionIds: string[]; explanation?: string }[];
+    corrections: {
+      questionId: string;
+      correct: boolean;
+      correctOptionIds: string[];
+      explanation?: string;
+      // Phase 3 — exercices : solution des questions non-QCM et détail par blanc / cellule.
+      solution?: QuestionSolution;
+      parts?: Record<string, boolean>;
+    }[];
   };
   updateProfile: { ok: true };
   exportMyData: { data: Record<string, unknown> };
@@ -160,6 +193,13 @@ export interface FnOutputs {
     orders30d: number;
     openReports: number;
   };
+
+  // Phase 3 — exercices
+  startQuizAttempt: { attemptId: string; startedAt: number; expiresAt: number | null; timeLimitSec: number | null };
+  setWeeklyGoal: { weeklyGoal: number };
+  issueCertificate: { certificateId: string; created: boolean };
+  submitReview: { ratingAvg: number; ratingCount: number };
+  adminModerateReview: { ok: true };
 }
 
 /** Jeton de lecture vidéo (payload signé HMAC-SHA256 côté serveur). */

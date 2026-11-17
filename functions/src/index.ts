@@ -14,3 +14,7 @@ export * from "./video";
 export * from "./quiz";
 export * from "./forum";
 export * from "./admin";
+
+// Phase 3 — exercices (startQuizAttempt est exporté par ./quiz)
+export * from "./progression";
+export * from "./reviews";

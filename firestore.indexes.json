@@ -53,7 +53,14 @@
       { "fieldPath": "bannedUntil", "order": "ASCENDING" } ] },
     { "collectionGroup": "entitlements", "queryScope": "COLLECTION_GROUP", "fields": [
       { "fieldPath": "type", "order": "ASCENDING" },
-      { "fieldPath": "active", "order": "ASCENDING" } ] }
+      { "fieldPath": "active", "order": "ASCENDING" } ] },
+    { "collectionGroup": "quizAttempts", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "courseId", "order": "ASCENDING" },
+      { "fieldPath": "lessonId", "order": "ASCENDING" },
+      { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "reviews", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "hidden", "order": "ASCENDING" },
+      { "fieldPath": "updatedAt", "order": "DESCENDING" } ] }
   ],
   "fieldOverrides": [
     { "collectionGroup": "posts", "fieldPath": "authorId", "indexes": [

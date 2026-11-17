@@ -30,6 +30,9 @@ const LABELS: Record<string, string> = {
   "stripe.course.revoke": "Accès retiré après remboursement",
   "stripe.refund.full": "Remboursement total",
   "stripe.refund.partial": "Remboursement partiel",
+  // Phase 3 — exercices
+  "review.hide": "Avis masqué",
+  "review.unhide": "Avis réaffiché",
 };
 
 export const actionLabel = (action: string) => LABELS[action] ?? action;
