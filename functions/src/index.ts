@@ -29,3 +29,6 @@ export * from "./progression";
 export * from "./reviews";
 // Phase 6 — DRM
 export * from "./drm";
+
+// Phase 2 — éditeur
+export * from "./drafts";

@@ -6,6 +6,7 @@ import { collection, doc, orderBy, query, serverTimestamp, setDoc } from "fireba
 import { getDownloadURL, ref } from "firebase/storage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Deck } from "@shared/deck";
+import { draftTargets, overlayCollection, overlayDoc, type DraftMap } from "@shared/drafts";
 import { DECK_DATA_MAX_CHANGED, DECK_DATA_MAX_VALUE, deckDataPath, paths, type DeckLearnerData } from "@shared/models";
 import { useAuth } from "~/lib/auth";
 import { db, storage } from "~/lib/firebase";
@@ -16,27 +17,44 @@ import { normalizeSlide, normalizeTheme, type SlideWithId } from "./model";
  * Support d'une leçon : métadonnées + slides triées par `order` et normalisées.
  * Par défaut, les slides masquées sont exclues : les index obtenus sont ceux des cues (SlideCue.slide).
  * L'éditeur passe `includeHidden` pour tout voir.
+ * Phase 2 — éditeur : `drafts` superpose les brouillons de la formation (mode édition d'un admin).
  */
-export function useDeck(courseId: string | null, lessonId: string | null, enabled: boolean, { includeHidden = false } = {}) {
+export function useDeck(
+  courseId: string | null,
+  lessonId: string | null,
+  enabled: boolean,
+  { includeHidden = false, drafts }: { includeHidden?: boolean; drafts?: DraftMap } = {},
+) {
   const on = enabled && !!courseId && !!lessonId;
   const deck = useDocument<Deck>(on ? paths.deck(courseId!, lessonId!) : null);
   const raw = useQuery<Record<string, unknown>>(
     () => (on ? query(collection(db(), paths.slides(courseId!, lessonId!)), orderBy("order")) : null),
     [courseId, lessonId, on],
   );
+  const deckData = useMemo(
+    () => (drafts?.size && lessonId ? overlayDoc<Deck>(deck.data, drafts.get(draftTargets.deck(lessonId))) : deck.data),
+    [deck.data, drafts, lessonId],
+  );
+  const rawSlides = useMemo(() => {
+    if (!drafts?.size || !lessonId) return raw.data;
+    if (drafts.get(draftTargets.deck(lessonId))?.op === "delete") return [];
+    return overlayCollection(raw.data, drafts, `decks/${lessonId}/slides`).sort((a, b) => Number(a.order) - Number(b.order));
+  }, [raw.data, drafts, lessonId]);
   const slides = useMemo<SlideWithId[]>(
     () =>
-      raw.data.flatMap((s) => {
+      rawSlides.flatMap((s) => {
         const n = normalizeSlide(s);
         return n && (includeHidden || !n.hidden) ? [{ ...n, id: s.id }] : [];
       }),
-    [raw.data, includeHidden],
+    [rawSlides, includeHidden],
   );
-  const theme = useMemo(() => normalizeTheme(deck.data?.theme), [deck.data?.theme]);
+  const theme = useMemo(() => normalizeTheme(deckData?.theme), [deckData?.theme]);
   return {
-    title: deck.data?.title ?? "",
+    title: deckData?.title ?? "",
     theme,
     slides,
+    /** Le document support existe (publié ou en brouillon). */
+    exists: !!deckData,
     loading: on && (deck.loading || raw.loading),
     error: deck.error ?? raw.error,
   };

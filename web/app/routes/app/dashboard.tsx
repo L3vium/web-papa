@@ -1,4 +1,5 @@
 import { ArrowRight, Crown, MessagesSquare, PlayCircle, Sparkles } from "lucide-react";
+import { collection, orderBy, query, where } from "firebase/firestore";
 import { useMemo } from "react";
 import { Link } from "react-router";
 import { paths, type Course, type Lesson } from "@shared/models";
@@ -9,7 +10,9 @@ import { ProgressBar } from "~/components/app/ProgressBar";
 import { MasteryCard, WeeklyGoalCard } from "~/components/app/ProgressionCards";
 import { Badge, ButtonLink, Card, EmptyState, formatDate, formatDuration } from "~/components/ui";
 import { useAuth } from "~/lib/auth";
-import { useDocument, type WithId } from "~/lib/firestore-hooks";
+import { useDocument, useQuery, type WithId } from "~/lib/firestore-hooks";
+import { db } from "~/lib/firebase";
+import { useStaffView } from "~/components/edit/mode";
 import { privateMeta } from "~/lib/seo";
 
 export const meta = () => privateMeta("Mes formations");
@@ -53,6 +56,9 @@ export default function Dashboard() {
         </h1>
         <p className="mt-2 text-ink-600">Votre espace de formation. Avancez à votre rythme, une leçon après l'autre.</p>
       </header>
+
+      {/* Phase 2 — éditeur : formations en brouillon, visibles par l'admin uniquement. */}
+      <StaffDraftCourses isStaff={access.isStaff} />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
@@ -244,5 +250,29 @@ function DiscoverCard({ course }: { course: WithId<Course> }) {
         </div>
       </div>
     </li>
+  );
+}
+
+/** Phase 2 — éditeur : formations en brouillon (admin uniquement), à éditer directement sur leur page. */
+function StaffDraftCourses({ isStaff }: { isStaff: boolean }) {
+  const { adminView } = useStaffView(isStaff);
+  const drafts = useQuery<Course>(() => (adminView ? query(collection(db(), paths.courses()), where("status", "==", "draft"), orderBy("order")) : null), [adminView]);
+  if (!adminView || !drafts.data.length) return null;
+  return (
+    <section aria-labelledby="brouillons" className="rounded-2xl border border-dashed border-gold-400 bg-gold-300/10 p-5">
+      <h2 id="brouillons" className="flex items-center gap-2 font-semibold text-ink-900">
+        Formations en brouillon <Badge tone="gold">Visible par vous uniquement</Badge>
+      </h2>
+      <ul className="mt-3 flex flex-wrap gap-2">
+        {drafts.data.map((c) => (
+          <li key={c.id}>
+            <Link to={`/app/formations/${c.id}`} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-sm font-medium text-ink-800 ring-1 ring-ink-200 hover:ring-gold-400">
+              {c.title}
+              <ArrowRight className="size-3.5 text-ink-400" aria-hidden />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

@@ -66,12 +66,18 @@ export function useReadableCourses() {
   );
 }
 
-export function useCourseOutline(courseId: string | null) {
+/** Phase 2 — éditeur : `includeUnpublished` (admin uniquement, règles Firestore) liste aussi les leçons non publiées. */
+export function useCourseOutline(courseId: string | null, { includeUnpublished = false }: { includeUnpublished?: boolean } = {}) {
   const course = useDocument<Course>(courseId ? paths.course(courseId) : null);
   const modules = useQuery<CourseModule>(() => (courseId ? query(collection(db(), paths.modules(courseId)), orderBy("order")) : null), [courseId]);
   const lessons = useQuery<Lesson>(
-    () => (courseId ? query(collection(db(), paths.lessons(courseId)), where("published", "==", true), orderBy("order")) : null),
-    [courseId],
+    () =>
+      courseId
+        ? includeUnpublished
+          ? query(collection(db(), paths.lessons(courseId)), orderBy("order"))
+          : query(collection(db(), paths.lessons(courseId)), where("published", "==", true), orderBy("order"))
+        : null,
+    [courseId, includeUnpublished],
   );
   const groups = useMemo(() => groupLessons(modules.data, lessons.data), [modules.data, lessons.data]);
   return {

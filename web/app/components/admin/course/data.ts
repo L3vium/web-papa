@@ -36,6 +36,18 @@ export async function commitLessonChanges(
       published: !!data.published,
       ...(data.type === "video" && data.videoId ? { videoId: data.videoId } : {}),
     };
+    // Phase 2 — éditeur : conserve support, mise en page, cues et exercice (le formulaire ne les édite pas).
+    const prev = next.get(id);
+    const hasDeck = data.hasDeck ?? prev?.hasDeck;
+    if (hasDeck !== undefined) clean.hasDeck = hasDeck;
+    if (data.type === "video") {
+      const layout = data.layout ?? prev?.layout;
+      const cues = data.cues ?? prev?.cues;
+      const hasExercise = data.hasExercise ?? prev?.hasExercise;
+      if (layout) clean.layout = layout;
+      if (cues) clean.cues = cues;
+      if (hasExercise !== undefined) clean.hasExercise = hasExercise;
+    }
     batch.set(doc(fs, paths.lesson(courseId, id)), clean);
     next.set(id, { id, ...clean });
   }

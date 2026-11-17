@@ -186,6 +186,13 @@ export const schemas = {
   /** Remplacement de la source d'une vidéo existante (mêmes leçons liées) avec la protection choisie. */
   adminReencodeVideo: z.object({ videoId: id, protection: z.enum(["aes128", "drm"]) }),
   adminDrmStatus: z.object({}),
+  // Phase 2 — éditeur : brouillons des formations publiées (courses/{c}/drafts/*).
+  adminPublishDrafts: z.object({ courseId: id }),
+  adminDiscardDrafts: z.object({
+    courseId: id,
+    /** Clés des brouillons à abandonner ; absent = tous. */
+    keys: z.array(z.string().min(1).max(400)).max(500).optional(),
+  }),
 } as const;
 
 export type FnName = keyof typeof schemas;
@@ -285,6 +292,11 @@ export interface FnOutputs {
   // Phase 6 — DRM
   adminReencodeVideo: { videoId: string; uploadPath: string };
   adminDrmStatus: DrmStatus;
+
+  // Phase 2 — éditeur
+  /** published=false : rien n'a été écrit, `errors` liste les brouillons à corriger. */
+  adminPublishDrafts: { published: boolean; applied: number; errors: { key: string; target: string; message: string }[] };
+  adminDiscardDrafts: { discarded: number };
 }
 
 /** Jeton de lecture vidéo (payload signé HMAC-SHA256 côté serveur). */

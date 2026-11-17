@@ -80,6 +80,8 @@ export function CourseOutline({ courseId, groups, completed, hasAccess, currentL
                       )}
                     </span>
                     {l.freePreview && !hasAccess && <Badge tone="brand">Aperçu</Badge>}
+                    {/* Phase 2 — éditeur : leçons non publiées listées pour l'admin uniquement. */}
+                    {l.published === false && <Badge tone="gold">Non publiée</Badge>}
                     {l.durationSec > 0 && <span className="shrink-0 text-xs text-ink-500 tabular-nums">{formatDuration(l.durationSec)}</span>}
                   </>
                 );
