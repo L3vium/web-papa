@@ -9,7 +9,6 @@
   },
   "dependencies": {
     "@react-router/node": "^7.18.4",
-    "clsx": "^2.1.1",
     "firebase-admin": "^14.5.0",
     "firebase-functions": "^7.4.0",
     "hls.js": "^1.7.3",
