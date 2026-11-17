@@ -1,7 +1,8 @@
 import { collection, orderBy, query } from "firebase/firestore";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, PencilLine } from "lucide-react";
 import { useMemo } from "react";
-import { useParams, useSearchParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
+import { setEditMode } from "~/components/edit/mode";
 import { paths, type Course, type CourseModule, type Lesson } from "@shared/models";
 import { errorMessage } from "~/lib/api";
 import { db } from "~/lib/firebase";
@@ -68,9 +69,15 @@ export default function AdminCourseEditor() {
           </span>
         }
         actions={
-          <a href={`/formations/${c.slug}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline">
-            Voir la fiche <ExternalLink className="size-3.5" aria-hidden />
-          </a>
+          <span className="flex flex-wrap items-center gap-4">
+            {/* Phase 2 — éditeur : édition sur la page réelle (ce formulaire reste le point d'entrée de secours). */}
+            <Link to={`/app/formations/${c.id}`} onClick={() => setEditMode({ editing: true })} className="inline-flex items-center gap-1.5 text-sm font-semibold text-gold-600 hover:underline">
+              <PencilLine className="size-3.5" aria-hidden /> Modifier sur la page
+            </Link>
+            <a href={`/formations/${c.slug}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline">
+              Voir la fiche <ExternalLink className="size-3.5" aria-hidden />
+            </a>
+          </span>
         }
       />
 

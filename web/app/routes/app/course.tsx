@@ -1,33 +1,56 @@
 import { ChevronLeft, Clock, Layers, PlayCircle } from "lucide-react";
-import { useMemo } from "react";
+import { Suspense, useMemo } from "react";
 import { Link, useParams } from "react-router";
 import { CertificateCard } from "~/components/app/CertificateCard";
 import { CourseOutline } from "~/components/app/CourseOutline";
 import { CourseReviews } from "~/components/app/CourseReviews";
 import { LEVEL_LABEL } from "~/components/app/CourseVisuals";
-import { isValidId, progressPercent, useAccess, useCourseOutline, useProgress } from "~/components/app/data";
+import { isValidId, progressPercent, useProgress } from "~/components/app/data";
 import { PageError, PageLoading, PageNotFound } from "~/components/app/PageState";
 import { ProgressBar } from "~/components/app/ProgressBar";
 import { isLessonUnlocked } from "~/components/app/progression";
 import { PurchaseCta } from "~/components/app/PurchaseCta";
-import { Badge, ButtonLink, EmptyState, formatDuration } from "~/components/ui";
+import { EditableMarkdown, EditableText, EditSessionProvider, LazyCurriculumBoard, LazyEditBar, useCourseView, useEditSession } from "~/components/edit";
+import { Markdown } from "~/components/Markdown";
+import { Badge, ButtonLink, EmptyState, formatDuration, Spinner } from "~/components/ui";
 import { privateMeta } from "~/lib/seo";
 
 export const meta = () => privateMeta("Formation");
 
+const STATUS_BADGE: Record<string, string> = {
+  draft: "Brouillon · visible uniquement par vous",
+  hidden: "Masquée · hors catalogue",
+  archived: "Archivée",
+};
+
 export default function AppCourse() {
   const params = useParams();
   const courseId = isValidId(params.courseId) ? params.courseId : null;
-  const outline = useCourseOutline(courseId);
-  const access = useAccess();
+  // Phase 2 — éditeur : données publiées, ou vue admin (leçons non publiées, brouillons en mode édition).
+  const view = useCourseView(courseId);
+  if (!courseId) return <PageNotFound title="Formation introuvable" action={<ButtonLink to="/app">Retour à mes formations</ButtonLink>} />;
+  return (
+    <EditSessionProvider courseId={courseId} course={view.liveCourse} lessons={view.lessons} drafts={view.drafts} enabled={view.editing}>
+      <CoursePage courseId={courseId} view={view} />
+      {view.access.isStaff && !view.loading && view.liveCourse && (
+        <Suspense fallback={null}>
+          <LazyEditBar courseId={courseId} status={view.liveCourse.status} />
+        </Suspense>
+      )}
+    </EditSessionProvider>
+  );
+}
+
+function CoursePage({ courseId, view }: { courseId: string; view: ReturnType<typeof useCourseView> }) {
+  const { access } = view;
+  const session = useEditSession();
   const progress = useProgress(courseId);
 
   const completed = useMemo(() => new Set(progress.data?.completedLessons ?? []), [progress.data]);
-  const ordered = useMemo(() => outline.groups.flatMap((g) => g.lessons), [outline.groups]);
+  const ordered = useMemo(() => view.groups.flatMap((g) => g.lessons), [view.groups]);
 
-  if (!courseId) return <PageNotFound title="Formation introuvable" action={<ButtonLink to="/app">Retour à mes formations</ButtonLink>} />;
-  if (outline.loading || access.loading) return <PageLoading />;
-  if (!outline.course)
+  if (view.loading) return <PageLoading />;
+  if (!view.course)
     return (
       <PageNotFound
         title="Formation introuvable"
@@ -35,17 +58,18 @@ export default function AppCourse() {
         action={<ButtonLink to="/app">Retour à mes formations</ButtonLink>}
       />
     );
-  if (outline.error) return <PageError />;
+  if (view.error) return <PageError />;
 
-  const course = outline.course;
+  const course = view.course;
   const hasAccess = access.hasCourse(courseId);
-  const total = course.lessonCount || ordered.length;
+  const total = (view.adminView ? ordered.filter((l) => l.published).length : course.lessonCount) || ordered.length;
   const pct = progressPercent(completed.size, total);
+  const saveCourse = (field: "title" | "subtitle" | "description") => (value: string) => session!.commit([{ target: "course", op: "merge", data: { [field]: value } }]);
 
   // Prochaine leçon : dernière consultée si non terminée, sinon première non terminée accessible.
   // Phase 3 — exercices : en parcours séquentiel, « Continuer » ne propose qu'une leçon débloquée.
   const unlocked = (lessonId: string) =>
-    isLessonUnlocked({ sequential: course.sequential, groups: outline.groups, completed, lessonId, bypass: access.isStaff });
+    isLessonUnlocked({ sequential: course.sequential, groups: view.groups, completed, lessonId, bypass: access.isStaff });
   const accessible = ordered.filter((l) => (hasAccess || l.freePreview) && (!hasAccess || unlocked(l.id)));
   const allDone = ordered.length > 0 && ordered.every((l) => completed.has(l.id));
   // Avis : apprenants inscrits (achat ou abonnement) ayant terminé au moins une leçon publiée.
@@ -55,6 +79,7 @@ export default function AppCourse() {
     (lastId && !completed.has(lastId) && accessible.find((l) => l.id === lastId)) ||
     accessible.find((l) => !completed.has(l.id)) ||
     accessible[0];
+  const status = view.liveCourse?.status;
 
   return (
     <main className="pb-16">
@@ -66,11 +91,30 @@ export default function AppCourse() {
           </Link>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <Badge tone="gold">{LEVEL_LABEL[course.level] ?? course.level}</Badge>
+            {view.adminView && status && STATUS_BADGE[status] && <Badge tone="dark" className="bg-gold-400/20 text-gold-300">{STATUS_BADGE[status]}</Badge>}
             {!hasAccess && <Badge tone="dark" className="bg-white/10">Non débloquée</Badge>}
             {course.sequential && <Badge tone="dark" className="bg-white/10">Parcours séquentiel</Badge>}
           </div>
-          <h1 className="mt-3 max-w-3xl font-display text-3xl font-semibold sm:text-4xl">{course.title}</h1>
-          {course.subtitle && <p className="mt-3 max-w-2xl text-ink-200">{course.subtitle}</p>}
+          <EditableText
+            as="h1"
+            className="mt-3 block max-w-3xl font-display text-3xl font-semibold sm:text-4xl"
+            value={course.title}
+            label="Titre de la formation"
+            required
+            maxLength={140}
+            onSave={saveCourse("title")}
+          />
+          {(course.subtitle || session) && (
+            <EditableText
+              as="p"
+              className="mt-3 block max-w-2xl text-ink-200"
+              value={course.subtitle ?? ""}
+              label="Sous-titre de la formation"
+              placeholder="Ajouter un sous-titre…"
+              maxLength={300}
+              onSave={saveCourse("subtitle")}
+            />
+          )}
           <dl className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-200">
             <div className="flex items-center gap-1.5">
               <dt className="sr-only">Leçons</dt>
@@ -110,15 +154,27 @@ export default function AppCourse() {
 
       <div className="container-page mt-8 grid gap-8 lg:grid-cols-[1fr_22rem]">
         <section aria-labelledby="programme">
+          {(course.description?.trim() || session) && (
+            <div className="mb-10">
+              <h2 className="mb-3 font-display text-2xl font-semibold">À propos de cette formation</h2>
+              <EditableMarkdown value={course.description ?? ""} label="Description de la formation" placeholder="Décrivez la formation : objectifs, public, prérequis…" onSave={saveCourse("description")}>
+                {course.description?.trim() ? <Markdown className="text-ink-700">{course.description}</Markdown> : undefined}
+              </EditableMarkdown>
+            </div>
+          )}
           <h2 id="programme" className="mb-4 font-display text-2xl font-semibold">
             Programme
           </h2>
-          {outline.groups.length === 0 ? (
+          {session ? (
+            <Suspense fallback={<Spinner />}>
+              <LazyCurriculumBoard courseId={courseId} modules={view.modules} lessons={view.lessons} />
+            </Suspense>
+          ) : view.groups.length === 0 ? (
             <EmptyState title="Contenu bientôt disponible" description="Les leçons de cette formation sont en cours de préparation." />
           ) : (
             <CourseOutline
               courseId={courseId}
-              groups={outline.groups}
+              groups={view.groups}
               completed={completed}
               hasAccess={hasAccess}
               sequential={course.sequential}
@@ -126,7 +182,7 @@ export default function AppCourse() {
             />
           )}
           <div className="mt-12">
-            <CourseReviews courseId={courseId} course={course} canReview={canReview} isStaff={access.isStaff} />
+            <CourseReviews courseId={courseId} course={course} canReview={canReview} isStaff={access.isStaff && !view.learnerView} />
           </div>
         </section>
         <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">

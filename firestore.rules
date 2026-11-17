@@ -122,6 +122,20 @@ service cloud.firestore {
         allow read: if (courseReadable() && resource.data.hidden == false) || isAdmin();
         allow write: if false;
       }
+
+      // Phase 2 — éditeur : brouillons d'une formation publiée (admin uniquement, appliqués par adminPublishDrafts).
+      // Clé = chemin cible relatif à la formation, segments séparés par « ~ » (ex. decks~L1~slides~S1).
+      match /drafts/{draftKey} {
+        allow read, delete: if isAdmin();
+        allow create, update: if isAdmin()
+          && draftKey.matches('^(course|(modules|lessons|content|quizzes|quizAnswers|decks)~[A-Za-z0-9_-]{1,128}|decks~[A-Za-z0-9_-]{1,128}~slides~[A-Za-z0-9_-]{1,128})$')
+          && request.resource.data.keys().hasOnly(['target', 'op', 'data', 'updatedBy', 'updatedAt'])
+          && request.resource.data.op in ['set', 'merge', 'delete']
+          && request.resource.data.target is string
+          && request.resource.data.target.size() <= 400
+          && request.resource.data.updatedBy == request.auth.uid
+          && request.resource.data.updatedAt == request.time;
+      }
     }
 
     // ── Vidéos ──

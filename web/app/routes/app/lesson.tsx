@@ -7,13 +7,14 @@
  * `?t=123` démarre la vidéo à 123 s (liens de l'analyse d'audience).
  */
 import { CheckCircle2, ChevronLeft, ChevronRight, ListTree, Lock, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { paths, type LessonContent, type Quiz } from "@shared/models";
+import { draftTargets, overlayDoc } from "@shared/drafts";
+import { paths, type Lesson, type LessonContent, type Quiz } from "@shared/models";
 import { isLessonUnlocked } from "@shared/progression";
 import { LESSON_TYPE_LABEL, LessonTypeIcon } from "~/components/app/CourseVisuals";
 import { Dialog } from "~/components/app/Dialog";
-import { isValidId, progressPercent, saveProgress, useAccess, useCourseOutline, useProgress } from "~/components/app/data";
+import { isValidId, progressPercent, saveProgress, useProgress } from "~/components/app/data";
 import { PageError, PageLoading, PageNotFound } from "~/components/app/PageState";
 import { ProgressBar } from "~/components/app/ProgressBar";
 import { PurchaseCta } from "~/components/app/PurchaseCta";
@@ -25,13 +26,26 @@ import { QuestionsTab, ResourcesTab, SidePanel, SlidesTab, type PanelTab, type S
 import { SlidesLesson } from "~/components/lesson/SlidesLesson";
 import { BROWSE_ALL_STEPS, SyncedDeck } from "~/components/lesson/SyncedDeck";
 import { TranscriptTab } from "~/components/lesson/TranscriptTab";
+import {
+  EditableMarkdown,
+  EditableText,
+  EditSessionProvider,
+  LazyEditBar,
+  LazyLessonOverlays,
+  LazyLessonSync,
+  LazyLessonToolbar,
+  useCourseView,
+  useEditSession,
+  type EditOp,
+  type LessonTool,
+} from "~/components/edit";
 import { Markdown } from "~/components/Markdown";
 import { ProtectedVideoPlayer } from "~/components/player/ProtectedVideoPlayer";
 import { PlayerStore, usePlayer } from "~/components/player/store";
 import { Alert, Badge, Button, ButtonLink, cx, EmptyState, formatDuration, Spinner } from "~/components/ui";
 import { errorMessage } from "~/lib/api";
 import { useAuth } from "~/lib/auth";
-import { useDocument } from "~/lib/firestore-hooks";
+import { useDocument, type WithId } from "~/lib/firestore-hooks";
 import { privateMeta } from "~/lib/seo";
 
 export const meta = () => privateMeta("Leçon");
@@ -49,14 +63,38 @@ function initialOutlineOpen(): boolean {
   return window.matchMedia?.("(min-width: 1536px)").matches ?? true;
 }
 
+/** Phase 2 — éditeur : document complet d'une leçon modifiée (les brouillons contiennent le document entier). */
+function lessonSet(l: WithId<Lesson>, patch: Partial<Lesson>): EditOp {
+  const { id, ...data } = l;
+  return { target: draftTargets.lesson(id), op: "set", data: { ...data, ...patch } };
+}
+
 export default function LessonPage() {
   const params = useParams();
-  const [searchParams] = useSearchParams();
   const courseId = isValidId(params.courseId) ? params.courseId : null;
   const lessonId = isValidId(params.lessonId) ? params.lessonId : null;
+  // Phase 2 — éditeur : contenu publié, ou vue admin (leçons non publiées, brouillons en mode édition).
+  const view = useCourseView(courseId);
+  if (!courseId || !lessonId) return <PageNotFound title="Leçon introuvable" action={<ButtonLink to="/app">Mes formations</ButtonLink>} />;
+  return (
+    <EditSessionProvider courseId={courseId} course={view.liveCourse} lessons={view.lessons} drafts={view.drafts} enabled={view.editing}>
+      <LessonView courseId={courseId} lessonId={lessonId} view={view} />
+      {view.access.isStaff && !view.loading && view.liveCourse && (
+        <Suspense fallback={null}>
+          <LazyEditBar courseId={courseId} status={view.liveCourse.status} />
+        </Suspense>
+      )}
+    </EditSessionProvider>
+  );
+}
+
+function LessonView({ courseId, lessonId, view }: { courseId: string; lessonId: string; view: ReturnType<typeof useCourseView> }) {
+  const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
-  const outline = useCourseOutline(courseId);
-  const access = useAccess();
+  const outline = view;
+  const access = view.access;
+  const session = useEditSession();
+  const [tool, setTool] = useState<LessonTool | null>(null);
   const progress = useProgress(courseId);
   const [outlineOpen, setOutlineOpen] = useState(initialOutlineOpen);
   const [mobileOutline, setMobileOutline] = useState(false);
@@ -87,7 +125,10 @@ export default function LessonPage() {
 
   const content = useDocument<LessonContent>(canView && courseId && lessonId ? paths.lessonContent(courseId, lessonId) : null);
   const quiz = useDocument<Quiz>(wantsQuiz && courseId && lessonId ? paths.quiz(courseId, lessonId) : null);
-  const deck = useDeck(courseId, lessonId, wantsDeck);
+  const deck = useDeck(courseId, lessonId, wantsDeck, { drafts: view.editing ? view.drafts : undefined });
+  // Phase 2 — éditeur : contenu et quiz vus avec leurs brouillons en mode édition.
+  const contentData = view.editing ? overlayDoc<LessonContent>(content.data, view.drafts.get(draftTargets.content(lessonId))) : content.data;
+  const quizData = view.editing ? overlayDoc<Quiz>(quiz.data, view.drafts.get(draftTargets.quiz(lessonId))) : quiz.data;
   const learner = useDeckLearnerData(wantsDeck ? courseId : null, lessonId);
 
   // État du lecteur, partagé avec la retranscription et les slides (recréé à chaque leçon).
@@ -119,9 +160,25 @@ export default function LessonPage() {
     setSlidePos({ slide: 0, step: 0 });
     setEndState(null);
     setExerciseOpen(false);
+    setTool(null);
     headingRef.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
   }, [lessonId]);
+
+  // « Modifier le support » depuis le programme : ?editer=support ouvre l'éditeur de slides.
+  const openParam = searchParams.get("editer");
+  const editing = !!session;
+  useEffect(() => {
+    if (!editing || openParam !== "support") return;
+    setTool("deck");
+    setSearchParams(
+      (p) => {
+        p.delete("editer");
+        return p;
+      },
+      { replace: true },
+    );
+  }, [editing, openParam, setSearchParams]);
 
   useEffect(() => {
     setTab(lesson?.type === "video" ? "transcript" : lesson?.type === "slides" ? "slides" : "resources");
@@ -310,8 +367,8 @@ export default function LessonPage() {
   } else if (lesson.type === "quiz") {
     stage = quiz.loading ? (
       <PageLoading label="Chargement du quiz…" />
-    ) : quiz.data && quiz.data.questions?.length ? (
-      <QuizRunner key={lessonId} courseId={courseId} lessonId={lessonId} quiz={quiz.data} onPassed={() => void write({ complete: true }).catch(() => {})} />
+    ) : quizData && quizData.questions?.length ? (
+      <QuizRunner key={lessonId} courseId={courseId} lessonId={lessonId} quiz={quizData} onPassed={() => void write({ complete: true }).catch(() => {})} />
     ) : (
       <EmptyState title="Quiz bientôt disponible" description="Les questions de ce quiz sont en cours de préparation." />
     );
@@ -320,9 +377,22 @@ export default function LessonPage() {
       <PageLoading label="Chargement de la leçon…" />
     ) : content.error ? (
       <Alert tone="error">Impossible de charger le contenu de cette leçon. Réessayez dans un instant.</Alert>
-    ) : content.data?.body ? (
+    ) : session ? (
       <article className="rounded-xl bg-white p-6 ring-1 ring-ink-100 sm:p-8">
-        <Markdown>{content.data.body}</Markdown>
+        <EditableMarkdown
+          value={contentData?.body ?? ""}
+          label="Contenu de la leçon"
+          placeholder="Rédigez le contenu de la leçon…"
+          maxLength={200_000}
+          onSave={(body) => {
+            const { id: _id, ...rest } = (contentData ?? {}) as LessonContent & { id?: string };
+            return session.commit([{ target: draftTargets.content(lessonId), op: "set", data: { ...rest, body, resources: contentData?.resources ?? [] } }]);
+          }}
+        />
+      </article>
+    ) : contentData?.body ? (
+      <article className="rounded-xl bg-white p-6 ring-1 ring-ink-100 sm:p-8">
+        <Markdown>{contentData.body}</Markdown>
       </article>
     ) : (
       <EmptyState title="Contenu bientôt disponible" />
@@ -400,7 +470,17 @@ export default function LessonPage() {
 
         {/* Scène + titre */}
         <main className="min-w-0 lg:col-start-2">
+          {session && (
+            <Suspense fallback={null}>
+              <LazyLessonToolbar lesson={lesson} hasSlides={visibleSlides.length > 0} onTool={setTool} />
+            </Suspense>
+          )}
           {stage}
+          {session && tool === "sync" && isVideo && (
+            <Suspense fallback={<Spinner className="mt-4" />}>
+              <LazyLessonSync courseId={courseId} lesson={lesson} slides={visibleSlides} theme={deck.theme} store={store} onClose={() => setTool(null)} />
+            </Suspense>
+          )}
 
           <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
@@ -416,7 +496,7 @@ export default function LessonPage() {
                 )}
               </div>
               <h1 ref={headingRef} tabIndex={-1} className="mt-1.5 font-display text-2xl leading-tight font-semibold text-ink-900 outline-none sm:text-[1.7rem]">
-                {lesson.title}
+                <EditableText value={lesson.title} label="Titre de la leçon" required maxLength={200} onSave={(title) => session!.commit([lessonSet(lesson, { title })])} />
               </h1>
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2" aria-live="polite">
@@ -466,7 +546,7 @@ export default function LessonPage() {
                     <SlidesTab items={slideItems} theme={deck.theme} currentIndex={currentSlide} onSelect={selectSlide} />
                   )
                 ) : t === "resources" ? (
-                  <ResourcesTab courseId={courseId} content={content.data} loading={content.loading} showBody={lesson.type !== "text"} />
+                  <ResourcesTab courseId={courseId} content={contentData} loading={content.loading} showBody={lesson.type !== "text"} />
                 ) : (
                   <QuestionsTab courseId={courseId} />
                 )
@@ -483,8 +563,8 @@ export default function LessonPage() {
             <div className="flex justify-center p-8">
               <Spinner className="size-6 text-ink-400" />
             </div>
-          ) : quiz.data?.questions?.length ? (
-            <QuizRunner key={`ex-${lessonId}`} courseId={courseId} lessonId={lessonId} quiz={quiz.data} onPassed={() => void write({ complete: true }).catch(() => {})} />
+          ) : quizData?.questions?.length ? (
+            <QuizRunner key={`ex-${lessonId}`} courseId={courseId} lessonId={lessonId} quiz={quizData} onPassed={() => void write({ complete: true }).catch(() => {})} />
           ) : (
             <EmptyState title="Exercice bientôt disponible" description="Les questions sont en cours de préparation." />
           )}
@@ -500,6 +580,12 @@ export default function LessonPage() {
             )}
           </div>
         </Dialog>
+      )}
+
+      {session && tool && tool !== "sync" && (
+        <Suspense fallback={null}>
+          <LazyLessonOverlays tool={tool} onClose={() => setTool(null)} courseId={courseId} lesson={lesson} slides={visibleSlides} theme={deck.theme} deckTitle={deck.title} />
+        </Suspense>
       )}
     </div>
   );

@@ -17,7 +17,16 @@ import { changeKind, fromStored, KIND_LABELS, newContext, newQuestion, toStored,
 
 const SheetEditor = lazy(() => import("./quiz/SheetEditor"));
 
-export function QuizEditor({ courseId, lessonId, lessonTitle }: { courseId: string; lessonId: string; lessonTitle: string }) {
+/**
+ * Phase 2 — éditeur : `io` remplace la lecture / l'écriture directes (édition sur la page : brouillons
+ * d'une formation publiée). Sans `io`, comportement historique (écriture directe, back-office).
+ */
+export interface QuizEditorIO {
+  load: () => Promise<{ quiz: Quiz | null; answers: QuizAnswers | null }>;
+  save: (quiz: Quiz, answers: QuizAnswers) => Promise<void>;
+}
+
+export function QuizEditor({ courseId, lessonId, lessonTitle, io }: { courseId: string; lessonId: string; lessonTitle: string; io?: QuizEditorIO }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [questions, setQuestions] = useState<EditableQuestion[]>([]);
@@ -35,11 +44,17 @@ export function QuizEditor({ courseId, lessonId, lessonTitle }: { courseId: stri
     let cancelled = false;
     setLoading(true);
     setLoadError(null);
-    Promise.all([getDoc(doc(db(), paths.quiz(courseId, lessonId))), getDoc(doc(db(), paths.quizAnswers(courseId, lessonId)))])
-      .then(([qs, as]) => {
+    const loader = io
+      ? io.load()
+      : Promise.all([getDoc(doc(db(), paths.quiz(courseId, lessonId))), getDoc(doc(db(), paths.quizAnswers(courseId, lessonId)))]).then(([qs, as]) => ({
+          quiz: (qs.data() as Quiz | undefined) ?? null,
+          answers: (as.data() as QuizAnswers | undefined) ?? null,
+        }));
+    loader
+      .then((loaded) => {
         if (cancelled) return;
-        const quiz = qs.data() as Quiz | undefined;
-        const answers = as.data() as QuizAnswers | undefined;
+        const quiz = loaded.quiz ?? undefined;
+        const answers = loaded.answers ?? undefined;
         setQuestions((quiz?.questions ?? []).map((q) => fromStored(q, answers)));
         setContexts((quiz?.contexts ?? []).map((c) => ({ ...c })));
         setPassPercent(String(quiz?.passPercent ?? 70));
@@ -52,7 +67,7 @@ export function QuizEditor({ courseId, lessonId, lessonTitle }: { courseId: stri
     return () => {
       cancelled = true;
     };
-  }, [courseId, lessonId]);
+  }, [courseId, lessonId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const touch = () => setDirty(true);
   const update = (id: string, patch: (q: EditableQuestion) => EditableQuestion) => {
@@ -95,10 +110,13 @@ export function QuizEditor({ courseId, lessonId, lessonTitle }: { courseId: stri
         explanations: Object.fromEntries(questions.filter((q) => q.explanation.trim()).map((q) => [q.id, q.explanation.trim()])),
       };
       // Questions (lisibles par les élèves) et réponses (admin uniquement) écrites atomiquement.
-      const batch = writeBatch(db());
-      batch.set(doc(db(), paths.quiz(courseId, lessonId)), quiz);
-      batch.set(doc(db(), paths.quizAnswers(courseId, lessonId)), answers);
-      await batch.commit();
+      if (io) await io.save(quiz, answers);
+      else {
+        const batch = writeBatch(db());
+        batch.set(doc(db(), paths.quiz(courseId, lessonId)), quiz);
+        batch.set(doc(db(), paths.quizAnswers(courseId, lessonId)), answers);
+        await batch.commit();
+      }
       setDirty(false);
     }, "Quiz enregistré.", "save");
   };

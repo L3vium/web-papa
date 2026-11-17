@@ -27,3 +27,6 @@ export * from "./watch";
 // Phase 3 — exercices (startQuizAttempt est exporté par ./quiz)
 export * from "./progression";
 export * from "./reviews";
+
+// Phase 2 — éditeur
+export * from "./drafts";

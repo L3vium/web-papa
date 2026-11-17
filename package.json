@@ -19,6 +19,7 @@
     "typecheck": "npm -w functions run typecheck && npm -w web run typecheck",
     "test": "npm run test:rules && npm -w functions run test",
     "test:rules": "firebase emulators:exec --config firebase.test.json --only firestore,storage --project demo-papa \"vitest run --root tests\"",
+    "test:web": "npm -w web run test",
     "make-admin": "tsx scripts/make-admin.ts",
     "configure-auth": "tsx scripts/configure-auth.ts",
     "deploy": "node scripts/check-deploy.mjs && npm run build && firebase deploy",

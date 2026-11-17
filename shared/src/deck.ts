@@ -17,7 +17,20 @@ const md = z.string().max(8_000);
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Couleur hexadécimale #RRGGBB attendue");
 
 /** Animations d'entrée, déclenchées à l'étape `step` (0 = visible dès l'affichage de la slide). */
-export const DECK_ANIMATIONS = ["none", "fade", "slide-up", "slide-left", "zoom"] as const;
+export const DECK_ANIMATIONS = [
+  "none",
+  "fade",
+  "slide-up",
+  "slide-left",
+  "zoom",
+  // Phase 2 — éditeur : animations supplémentaires.
+  "slide-down",
+  "slide-right",
+  "pop",
+  "blur",
+  "wipe",
+] as const;
+export type DeckAnimation = (typeof DECK_ANIMATIONS)[number];
 
 const base = {
   id: elementId,
@@ -167,6 +180,9 @@ export const deckThemeSchema = z.object({
   background: color.default("#ffffff"),
   text: color.default("#14213d"),
 });
+
+// Phase 2 — éditeur : thème par défaut (charte du site).
+export const DEFAULT_DECK_THEME: DeckTheme = deckThemeSchema.parse({});
 
 export const deckSchema = z.object({
   title: z.string().min(1).max(200),

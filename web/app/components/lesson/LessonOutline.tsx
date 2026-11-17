@@ -116,6 +116,8 @@ export function LessonOutline({ courseId, groups, completed, hasAccess, currentL
                           {LESSON_TYPE_LABEL[l.type]}
                           {l.durationSec > 0 && ` · ${formatDuration(l.durationSec)}`}
                           {l.freePreview && !hasAccess && " · Aperçu gratuit"}
+                          {/* Phase 2 — éditeur : visible par l'admin uniquement. */}
+                          {l.published === false && <span className="font-semibold text-gold-600"> · Non publiée</span>}
                         </span>
                       </span>
                     </Link>

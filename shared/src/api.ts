@@ -180,6 +180,13 @@ export const schemas = {
     text: z.string().trim().max(REVIEW_TEXT_MAX).default(""),
   }),
   adminModerateReview: z.object({ courseId: id, uid: id, hidden: z.boolean() }),
+  // Phase 2 — éditeur : brouillons des formations publiées (courses/{c}/drafts/*).
+  adminPublishDrafts: z.object({ courseId: id }),
+  adminDiscardDrafts: z.object({
+    courseId: id,
+    /** Clés des brouillons à abandonner ; absent = tous. */
+    keys: z.array(z.string().min(1).max(400)).max(500).optional(),
+  }),
 } as const;
 
 export type FnName = keyof typeof schemas;
@@ -272,6 +279,11 @@ export interface FnOutputs {
   issueCertificate: { certificateId: string; created: boolean };
   submitReview: { ratingAvg: number; ratingCount: number };
   adminModerateReview: { ok: true };
+
+  // Phase 2 — éditeur
+  /** published=false : rien n'a été écrit, `errors` liste les brouillons à corriger. */
+  adminPublishDrafts: { published: boolean; applied: number; errors: { key: string; target: string; message: string }[] };
+  adminDiscardDrafts: { discarded: number };
 }
 
 /** Jeton de lecture vidéo (payload signé HMAC-SHA256 côté serveur). */

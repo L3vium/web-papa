@@ -113,3 +113,18 @@
 @media (prefers-reduced-motion: reduce) {
   .deck-anim { animation: none !important; }
 }
+
+/* Phase 2 — éditeur : animations d'entrée supplémentaires. */
+.deck-anim-slide-down { animation-name: deck-slide-down; }
+.deck-anim-slide-right { animation-name: deck-slide-right; }
+.deck-anim-pop { animation-name: deck-pop; animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1); }
+.deck-anim-blur { animation-name: deck-blur; }
+.deck-anim-wipe { animation-name: deck-wipe; animation-duration: 0.7s; }
+@keyframes deck-slide-down { from { opacity: 0; translate: 0 -48px; } to { opacity: 1; translate: none; } }
+@keyframes deck-slide-right { from { opacity: 0; translate: -64px 0; } to { opacity: 1; translate: none; } }
+@keyframes deck-pop { from { opacity: 0; scale: 0.6; } to { opacity: 1; scale: none; } }
+@keyframes deck-blur { from { opacity: 0; filter: blur(16px); } to { opacity: 1; filter: none; } }
+@keyframes deck-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .deck-anim-slide-down, .deck-anim-slide-right, .deck-anim-pop, .deck-anim-blur, .deck-anim-wipe { animation: none !important; }
+}
