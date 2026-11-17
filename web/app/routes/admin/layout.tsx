@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  ChartLine,
   GraduationCap,
   LayoutDashboard,
   Menu,
@@ -25,6 +26,8 @@ export const meta = () => privateMeta("Administration");
 
 const NAV: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
   { to: "/admin", label: "Vue d'ensemble", icon: LayoutDashboard, end: true },
+  // Phase 4 — statistiques
+  { to: "/admin/statistiques", label: "Statistiques", icon: ChartLine },
   { to: "/admin/formations", label: "Formations", icon: GraduationCap },
   { to: "/admin/videos", label: "Vidéos", icon: Video },
   { to: "/admin/tarifs", label: "Tarifs", icon: Tags },

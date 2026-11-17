@@ -451,3 +451,96 @@ export const storagePaths = {
   resource: (courseId: string, file: string) => `resources/${courseId}/${file}`,
   deckAsset: (courseId: string, lessonId: string, file: string) => `deck-assets/${courseId}/${lessonId}/${file}`,
 } as const;
+
+/* ───────────────────────────── Phase 4 — statistiques ───────────────────────────── */
+// Phase 4 — statistiques
+
+/**
+ * stats/daily/days/{yyyy-mm-dd} — serveur uniquement (rollupStats / adminRefreshStats), lisible par les admins.
+ * Jour calendaire Europe/Paris. Recalcul idempotent à partir des sources (users, orders, entitlements).
+ */
+export interface DailyStats {
+  day: string;
+  newUsers: number;
+  /** Commandes créées ce jour (payées ou remboursées depuis). */
+  orders: number;
+  /** Chiffre d'affaires brut TTC (centimes) des commandes du jour. */
+  revenueCents: number;
+  /** Remboursements effectués ce jour (centimes). */
+  refundsCents: number;
+  /** Abonnements actifs au moment du calcul (instantané ; conservé lors d'un recalcul ultérieur d'un jour ancien). */
+  activeSubscriptions: number;
+  /** courseId → acheteurs distincts du jour. */
+  buyersByCourse: Record<string, number>;
+  computedAt?: Ts;
+}
+
+/** Indicateurs d'une fenêtre glissante (N derniers jours complets) et de la période précédente de même durée. */
+export interface StatsWindow {
+  days: number;
+  revenueCents: number;
+  prevRevenueCents: number;
+  refundsCents: number;
+  orders: number;
+  prevOrders: number;
+  newUsers: number;
+  prevNewUsers: number;
+}
+
+/** Entonnoir et quiz d'une formation (stats/summary.courses[courseId]). */
+export interface CourseStatsSummary {
+  title: string;
+  lessonCount: number;
+  /** Droits « formation » actifs (achat ou accès offert). */
+  buyers: number;
+  /** Chiffre d'affaires TTC cumulé des commandes payées de la formation (centimes). */
+  revenueCents: number;
+  /** Élèves ayant un document de progression pour la formation. */
+  started: number;
+  reached50: number;
+  completed: number;
+  quizCount: number;
+  quizAttempts: number;
+  quizPasses: number;
+  /** Moyenne des taux de réussite des quiz ayant au moins une tentative (0..1), null sinon. */
+  quizPassRate: number | null;
+}
+
+/** stats/summary — serveur uniquement, lisible par les admins : un seul document pour le tableau de bord. */
+export interface StatsSummary {
+  /** Dernier jour complet inclus dans les fenêtres (yyyy-mm-dd, Europe/Paris). */
+  asOf: string;
+  totals: {
+    users: number;
+    /** Acheteurs distincts (au moins une commande payée). */
+    buyers: number;
+    activeSubscriptions: number;
+    revenueCents: number;
+    orders: number;
+  };
+  windows: { d7: StatsWindow; d30: StatsWindow; d90: StatsWindow };
+  /** Série quotidienne compacte (90 derniers jours complets, ordre chronologique). */
+  series: { day: string; newUsers: number; orders: number; revenueCents: number }[];
+  courses: Record<string, CourseStatsSummary>;
+  computedAt?: Ts;
+}
+
+/** quizStats/{courseId}__{lessonId} — écrit par le serveur (correction des quiz) ; lu en lecture seule ici. */
+export interface QuizStatsDoc {
+  courseId: string;
+  lessonId: string;
+  attempts: number;
+  passes: number;
+  byQuestion: Record<string, { attempts: number; correct: number }>;
+}
+
+/** Chemins des statistiques (séparés de `paths` pour limiter les conflits entre phases). */
+export const statsPaths = {
+  summary: () => "stats/summary",
+  days: () => "stats/daily/days",
+  day: (day: string) => `stats/daily/days/${day}`,
+  quizStats: () => "quizStats",
+  quizStatsDoc: (c: string, l: string) => `quizStats/${c}__${l}`,
+  videoStats: () => "videoStats",
+  videoStatsDays: (v: string) => `videoStats/${v}/days`,
+} as const;

@@ -150,6 +150,40 @@ describe("catalogue", () => {
   });
 });
 
+// Phase 4 — statistiques
+describe("statistiques (tableau de bord admin)", () => {
+  beforeEach(async () => {
+    await seed({
+      "stats/summary": { asOf: "2026-11-16", totals: { users: 1 } },
+      "stats/daily/days/2026-11-16": { day: "2026-11-16", newUsers: 1, orders: 0, revenueCents: 0 },
+      "quizStats/pub__l1": { courseId: "pub", lessonId: "l1", attempts: 3, passes: 2, byQuestion: {} },
+    });
+  });
+
+  it("lecture réservée aux admins (MFA)", async () => {
+    await assertSucceeds(getDoc(doc(adminDb(), "stats/summary")));
+    await assertSucceeds(getDoc(doc(adminDb(), "stats/daily/days/2026-11-16")));
+    await assertSucceeds(getDocs(collection(adminDb(), "stats/daily/days")));
+    await assertSucceeds(getDoc(doc(adminDb(), "quizStats/pub__l1")));
+    await assertSucceeds(getDocs(query(collection(adminDb(), "quizStats"), where("courseId", "==", "pub"))));
+
+    for (const db of [anon(), user("buyer"), user("subscriber"), user("mod", { moderator: true }), user("nomfa", { admin: true })]) {
+      await assertFails(getDoc(doc(db, "stats/summary")));
+      await assertFails(getDoc(doc(db, "stats/daily/days/2026-11-16")));
+      await assertFails(getDoc(doc(db, "quizStats/pub__l1")));
+    }
+  });
+
+  it("aucune écriture client, même admin", async () => {
+    await assertFails(setDoc(doc(adminDb(), "stats/summary"), { asOf: "2026-11-17" }));
+    await assertFails(updateDoc(doc(adminDb(), "stats/summary"), { asOf: "2026-11-17" }));
+    await assertFails(setDoc(doc(adminDb(), "stats/daily/days/2026-11-17"), { newUsers: 99 }));
+    await assertFails(setDoc(doc(adminDb(), "quizStats/pub__l1"), { attempts: 0 }));
+    await assertFails(setDoc(doc(user("buyer"), "quizStats/pub__l1"), { attempts: 0 }));
+    await assertFails(setDoc(doc(user("buyer"), "stats/daily"), { hacked: true }));
+  });
+});
+
 describe("utilisateurs", () => {
   it("impossible de s'octroyer un droit d'accès ou un rôle", async () => {
     await assertFails(setDoc(doc(user("hacker"), "users/hacker/entitlements/all"), { type: "subscription", active: true }));

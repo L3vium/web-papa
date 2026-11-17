@@ -108,6 +108,10 @@ export const schemas = {
   adminCreateVideo: z.object({ title: z.string().trim().min(2).max(140) }),
   adminDeleteVideo: z.object({ videoId: id }),
   adminStats: z.object({}),
+
+  // Phase 4 — statistiques
+  /** Recalcule les statistiques quotidiennes (aujourd'hui + `backfillDays` jours passés) puis stats/summary. */
+  adminRefreshStats: z.object({ backfillDays: z.number().int().min(1).max(180).optional() }),
 } as const;
 
 export type FnName = keyof typeof schemas;
@@ -160,6 +164,9 @@ export interface FnOutputs {
     orders30d: number;
     openReports: number;
   };
+
+  // Phase 4 — statistiques
+  adminRefreshStats: { daysComputed: number; asOf: string };
 }
 
 /** Jeton de lecture vidéo (payload signé HMAC-SHA256 côté serveur). */
