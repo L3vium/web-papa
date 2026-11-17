@@ -71,5 +71,8 @@ export default [
     ]),
   ]),
 
+  // Phase 3 — exercices : vérification publique des attestations (non indexée, mise en page d'impression).
+  route("attestation/:id", "routes/certificate.tsx"),
+
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

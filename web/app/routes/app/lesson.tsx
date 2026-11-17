@@ -10,6 +10,7 @@ import { CheckCircle2, ChevronLeft, ChevronRight, ListTree, Lock, PanelLeftClose
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { paths, type LessonContent, type Quiz } from "@shared/models";
+import { isLessonUnlocked } from "@shared/progression";
 import { LESSON_TYPE_LABEL, LessonTypeIcon } from "~/components/app/CourseVisuals";
 import { Dialog } from "~/components/app/Dialog";
 import { isValidId, progressPercent, saveProgress, useAccess, useCourseOutline, useProgress } from "~/components/app/data";
@@ -70,7 +71,15 @@ export default function LessonPage() {
   const next = index >= 0 && index < ordered.length - 1 ? ordered[index + 1] : undefined;
 
   const hasAccess = courseId ? access.hasCourse(courseId) : false;
-  const canView = !!lesson && (hasAccess || lesson.freePreview);
+  const completed = useMemo(() => new Set(progress.data?.completedLessons ?? []), [progress.data]);
+  // Parcours séquentiel (phase 3) : le module doit suivre un module entièrement terminé (admins exemptés).
+  const sequenceLocked =
+    !!lesson &&
+    hasAccess &&
+    !isLessonUnlocked({ sequential: outline.course?.sequential, groups: outline.groups, completed, lessonId: lesson.id, bypass: access.isStaff });
+  // On n'attend la progression que si elle conditionne l'accès (parcours séquentiel).
+  const waitingSequence = hasAccess && !!outline.course?.sequential && !access.isStaff && progress.loading;
+  const canView = !!lesson && (hasAccess || lesson.freePreview) && !sequenceLocked && !waitingSequence;
   const isVideo = lesson?.type === "video";
   const isSlides = lesson?.type === "slides";
   const wantsDeck = canView && (isSlides || (isVideo && !!lesson?.hasDeck));
@@ -97,7 +106,6 @@ export default function LessonPage() {
   const tParam = searchParams.get("t");
   const linkStart = tParam !== null && /^\d{1,6}$/.test(tParam) ? Number(tParam) : null;
 
-  const completed = useMemo(() => new Set(progress.data?.completedLessons ?? []), [progress.data]);
   const isDone = !!lessonId && completed.has(lessonId);
   const docExists = !!progress.data;
   const docExistsRef = useRef(docExists);
@@ -221,7 +229,21 @@ export default function LessonPage() {
 
   /* ── Scène ── */
   let stage: ReactNode;
-  if (!canView) {
+  if (sequenceLocked) {
+    stage = (
+      <EmptyState
+        title="Leçon verrouillée"
+        description="Cette formation se suit dans l'ordre : terminez le module précédent pour débloquer celui-ci."
+        action={<ButtonLink to={`/app/formations/${courseId}`}>Voir le programme</ButtonLink>}
+      />
+    );
+  } else if (waitingSequence) {
+    stage = (
+      <div className="flex aspect-video items-center justify-center">
+        <Spinner />
+      </div>
+    );
+  } else if (!canView) {
     stage = (
       <div className="space-y-4">
         <div className="flex aspect-video flex-col items-center justify-center rounded-xl bg-ink-100 text-center text-ink-600">
@@ -308,7 +330,16 @@ export default function LessonPage() {
   }
 
   const outlineBody = (
-    <LessonOutline courseId={courseId} groups={outline.groups} completed={completed} hasAccess={hasAccess} currentLessonId={lessonId} onNavigate={() => setMobileOutline(false)} />
+    <LessonOutline
+      courseId={courseId}
+      groups={outline.groups}
+      completed={completed}
+      hasAccess={hasAccess}
+      currentLessonId={lessonId}
+      onNavigate={() => setMobileOutline(false)}
+      sequential={course.sequential}
+      bypassSequence={access.isStaff}
+    />
   );
 
   return (

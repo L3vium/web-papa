@@ -3,7 +3,7 @@
  * Les requêtes respectent les règles Firestore : côté élève, filtre obligatoire sur `status` (formations)
  * et `published == true` (leçons).
  */
-import { arrayUnion, collection, doc, orderBy, query, serverTimestamp, setDoc, where } from "firebase/firestore";
+import { arrayUnion, collection, doc, getDoc, orderBy, query, serverTimestamp, setDoc, where } from "firebase/firestore";
 import { useMemo } from "react";
 import { ALL_ACCESS_ENTITLEMENT } from "@shared/constants";
 import { paths, READABLE_COURSE_STATUSES, type Course, type CourseModule, type CourseProgress, type Entitlement, type Lesson } from "@shared/models";
@@ -134,5 +134,12 @@ export async function saveProgress(
   };
   if (position !== undefined && Number.isFinite(position)) data.positions = { [lessonId]: Math.max(0, Math.floor(position)) };
   else if (!docExists) data.positions = {};
-  await setDoc(doc(db(), paths.progress(uid, courseId)), data, { merge: true });
+  const ref = doc(db(), paths.progress(uid, courseId));
+  // Phase 3 — exercices : date de PREMIÈRE complétion (objectif hebdomadaire). Les règles n'acceptent que
+  // l'ajout de la leçon courante, à l'heure du serveur.
+  if (complete) {
+    const current = (await getDoc(ref)).data() as CourseProgress | undefined;
+    if (!current?.completedAt?.[lessonId]) data.completedAt = { [lessonId]: serverTimestamp() };
+  }
+  await setDoc(ref, data, { merge: true });
 }

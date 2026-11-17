@@ -5,7 +5,7 @@ import { COURSE_DOMAINS, COURSE_STATUSES, paths, type Course, type CourseDomain,
 import { db } from "~/lib/firebase";
 import type { WithId } from "~/lib/firestore-hooks";
 import { Button, Field, Input, Select, Textarea } from "~/components/ui";
-import { Section, useAction } from "~/components/admin/ui";
+import { Section, Toggle, useAction } from "~/components/admin/ui";
 import { COURSE_DOMAIN_LABELS, COURSE_STATUS_LABELS, LEVEL_LABELS } from "./labels";
 
 export function CourseInfoForm({ course }: { course: WithId<Course> }) {
@@ -20,6 +20,8 @@ export function CourseInfoForm({ course }: { course: WithId<Course> }) {
     domain: (course.domain ?? "") as CourseDomain | "",
     competencies: (course.competencies ?? []).join(", "),
     order: String(course.order ?? 0),
+    // Phase 3 — exercices
+    sequential: course.sequential === true,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const { run, isPending } = useAction();
@@ -54,6 +56,7 @@ export function CourseInfoForm({ course }: { course: WithId<Course> }) {
           domain: form.domain || deleteField(),
           competencies,
           order,
+          sequential: form.sequential, // Phase 3 — exercices
           updatedAt: serverTimestamp(),
         }),
       "Informations enregistrées.",
@@ -139,6 +142,15 @@ export function CourseInfoForm({ course }: { course: WithId<Course> }) {
               ))}
             </Select>
           </Field>
+          {/* Phase 3 — exercices */}
+          <div className="md:col-span-2">
+            <Toggle
+              label="Parcours séquentiel"
+              description="Chaque module n'est accessible qu'une fois toutes les leçons du module précédent terminées."
+              checked={form.sequential}
+              onChange={(v) => set("sequential", v)}
+            />
+          </div>
         </div>
       </Section>
     </form>

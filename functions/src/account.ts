@@ -15,6 +15,7 @@ import { syncMemberClaim } from "./lib/access";
 import { rateLimit } from "./lib/rateLimit";
 import { isReservedName } from "./lib/names";
 import { getStripe, STRIPE_SECRET_KEY } from "./lib/stripe";
+import { exportLearnerExtras, purgeLearnerExtras } from "./lib/learnerData"; // Phase 3 — exercices
 
 const DELETED_NAME = "Compte supprimé";
 const RECENT_LOGIN_SEC = 10 * 60;
@@ -83,6 +84,7 @@ export const exportMyData = callable("exportMyData", {}, async (_data, ctx) => {
     ]);
 
   const authUser = await adminAuth.getUser(uid);
+  const phase3 = await exportLearnerExtras(uid); // Phase 3 — exercices : avis et attestations
   return {
     data: {
       exportedAt: new Date().toISOString(),
@@ -107,6 +109,8 @@ export const exportMyData = callable("exportMyData", {}, async (_data, ctx) => {
       orders: orders.docs.map(docOut),
       forumThreads: threads.docs.map(docOut),
       forumPosts: posts.docs.map((d) => ({ threadId: d.ref.parent.parent?.id ?? null, ...docOut(d) })),
+      reviews: phase3.reviews.map((r) => serialize(r)),
+      certificates: phase3.certificates.map((c) => serialize(c)),
     },
   };
 });
@@ -167,7 +171,8 @@ export const deleteMyAccount = callable(
     // 2. Forum : contenus conservés (cohérence des discussions) mais anonymisés.
     const forum = await anonymizeForumContent(uid);
 
-    // 3. Fichiers et données personnelles.
+    // 3. Fichiers et données personnelles (Phase 3 — exercices : avis et attestations, hors de users/{uid}).
+    await purgeLearnerExtras(uid);
     await bucket().file(storagePaths.avatar(uid)).delete({ ignoreNotFound: true });
     await db.recursiveDelete(db.doc(paths.user(uid)));
     await db.doc(paths.profile(uid)).delete();

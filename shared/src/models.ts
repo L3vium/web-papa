@@ -608,3 +608,209 @@ export type VideoStatsDoc = VideoStats & {
   /** Jour (Europe/Paris) pour les documents journaliers. */
   day?: string;
 };
+
+/* ───────────────────────────── Phase 3 — exercices ─────────────────────────────
+ * Exercices variés, minuteur serveur, progression professionnelle, attestations et avis.
+ * Les interfaces ci-dessous COMPLÈTENT celles déclarées plus haut (fusion de déclarations TypeScript) :
+ * tous les champs ajoutés sont optionnels, les données existantes restent valides.
+ */
+
+/** Types de question. Sans `kind`, une question est « single » ou « multiple » selon `multiple` (historique). */
+export const QUESTION_KINDS = ["single", "multiple", "truefalse", "numeric", "ordering", "matching", "cloze", "sheet"] as const;
+export type QuestionKind = (typeof QUESTION_KINDS)[number];
+/** Types corrigés par comparaison d'options cochées (`QuizAnswers.answers`). */
+export const CHOICE_KINDS = ["single", "multiple", "truefalse"] as const satisfies readonly QuestionKind[];
+export type ChoiceKind = (typeof CHOICE_KINDS)[number];
+
+export const questionKind = (q: Pick<QuizQuestion, "kind" | "multiple">): QuestionKind => q.kind ?? (q.multiple ? "multiple" : "single");
+export const isChoiceKind = (k: QuestionKind): k is ChoiceKind => (CHOICE_KINDS as readonly string[]).includes(k);
+
+/** Options fixes d'une question vrai/faux. */
+export const TRUE_FALSE_OPTIONS: QuizOption[] = [
+  { id: "true", text: "Vrai" },
+  { id: "false", text: "Faux" },
+];
+
+/** Marqueur d'un blanc dans un texte à trous : `{{b1}}`. */
+export const CLOZE_BLANK_RE = /\{\{([A-Za-z0-9_-]{1,32})\}\}/g;
+/** Identifiants des blancs d'un texte à trous, dans l'ordre d'apparition. */
+export const clozeBlankIds = (text: string | undefined): string[] => [...(text ?? "").matchAll(CLOZE_BLANK_RE)].map((m) => m[1]!);
+
+/**
+ * Grille d'un exercice tableur. Firestore interdit les tableaux de tableaux : une ligne = `{ cells }`.
+ * Une cellule contient une valeur (« 1200 », « Encours ») ou une formule (« =B2*C2 »).
+ */
+export interface SheetRow {
+  cells: string[];
+}
+export interface SheetSpec {
+  rows: SheetRow[];
+  /** Cellules saisissables par l'apprenant (références A1, ex. « C4 »). */
+  editable: string[];
+  /** Cellules vérifiées à la correction (attendus dans QuizAnswers.keys). */
+  targets: string[];
+}
+
+/** Étude de cas : contexte partagé par les questions consécutives qui y font référence (`contextId`). */
+export interface QuizContext {
+  id: string;
+  title: string;
+  /** Markdown (rendu sans HTML brut). */
+  md: string;
+}
+
+export interface QuizQuestion {
+  kind?: QuestionKind;
+  /** Compétence évaluée (sinon : compétences de la formation). */
+  competency?: string;
+  /** Étude de cas : identifiant d'un `Quiz.contexts[]`. */
+  contextId?: string;
+  /** numeric : unité affichée (« % », « M€ »…). */
+  unit?: string;
+  /** ordering : éléments à remettre dans l'ordre (stockés MÉLANGÉS, l'ordre juste est dans le corrigé). */
+  items?: QuizOption[];
+  /** matching : colonne de gauche (fixe) et colonne de droite (mélangée). */
+  left?: QuizOption[];
+  right?: QuizOption[];
+  /** cloze : texte avec des blancs `{{id}}`. */
+  clozeText?: string;
+  /** sheet : grille de départ. */
+  sheet?: SheetSpec;
+}
+
+export interface Quiz {
+  /** Contextes d'étude de cas. */
+  contexts?: QuizContext[];
+}
+
+/** Attendu pour une cellule d'exercice tableur. */
+export interface SheetExpectation {
+  /** Valeur attendue : nombre, ou texte (comparé sans accents ni casse). */
+  value: number | string;
+  /** Tolérance absolue pour une valeur numérique (défaut : SHEET_DEFAULT_TOLERANCE). */
+  tolerance?: number;
+  /** La cellule doit contenir une formule (et non une valeur saisie). */
+  requireFormula?: boolean;
+}
+export const SHEET_DEFAULT_TOLERANCE = 0.005;
+
+/** Corrigé d'une question non-QCM (dans courses/{c}/quizAnswers/{l}.keys). */
+export type QuestionKey =
+  | { kind: "numeric"; value: number; tolerance: number; toleranceMode: "abs" | "pct" }
+  | { kind: "ordering"; order: string[] }
+  | { kind: "matching"; pairs: Record<string, string> }
+  | { kind: "cloze"; blanks: Record<string, string[]> }
+  | {
+      kind: "sheet";
+      cells: Record<string, SheetExpectation>;
+      /** Solution de référence de l'auteur (saisies des cellules éditables) — sert à recalculer les attendus. */
+      solution?: Record<string, string>;
+    };
+
+export interface QuizAnswers {
+  /** Corrigés des questions non-QCM, par identifiant de question. */
+  keys?: Record<string, QuestionKey>;
+}
+
+/** Solution renvoyée après correction (affichage des corrections). */
+export type QuestionSolution =
+  | { kind: "numeric"; value: number; tolerance: number; toleranceMode: "abs" | "pct" }
+  | { kind: "ordering"; order: string[] }
+  | { kind: "matching"; pairs: Record<string, string> }
+  | { kind: "cloze"; blanks: Record<string, string> }
+  | { kind: "sheet"; cells: Record<string, { expected: string; got: string; requireFormula?: boolean }> };
+
+/** Réponse soumise : options cochées / ordre / valeur (liste) ou couples clé → valeur (association, blancs, cellules). */
+export type SubmittedAnswer = string[] | Record<string, string>;
+
+export interface Course {
+  /** Parcours séquentiel : un module n'est accessible qu'une fois le précédent terminé. */
+  sequential?: boolean;
+  /** Avis vérifiés (maintenus par le serveur, avis masqués exclus). */
+  ratingAvg?: number;
+  ratingCount?: number;
+  ratingSum?: number;
+}
+
+export interface CourseProgress {
+  /** Date de complétion de chaque leçon (objectif hebdomadaire, régularité). */
+  completedAt?: Record<string, Ts>;
+}
+
+export interface UserDoc {
+  /** Objectif hebdomadaire choisi par l'apprenant (leçons par semaine, 0 = aucun). */
+  weeklyGoal?: number;
+}
+
+export interface QuizAttempt {
+  /** Réussite question par question (identifiant → juste). */
+  byQuestion?: Record<string, boolean>;
+}
+
+/** users/{uid}/quizSessions/{attemptId} — serveur uniquement : minuteur appliqué côté serveur, usage unique. */
+export interface QuizSession {
+  courseId: string;
+  lessonId: string;
+  startedAt: Ts;
+  /** null = quiz sans minuteur. */
+  expiresAt: Ts | null;
+  usedAt: Ts | null;
+}
+
+/** Marge accordée après la fin du minuteur (latence réseau). */
+export const QUIZ_TIMER_GRACE_SEC = 10;
+
+/** quizStats/{courseId}__{lessonId} — serveur uniquement, lisible par les admins (analytique). */
+export interface QuizStats {
+  courseId: string;
+  lessonId: string;
+  attempts: number;
+  passes: number;
+  byQuestion: Record<string, { attempts: number; correct: number }>;
+  updatedAt?: Ts;
+}
+
+/** users/{uid}/stats/mastery — serveur uniquement : maîtrise par compétence, alimentée par submitQuiz. */
+export interface MasteryStats {
+  byCompetency: Record<string, { correct: number; total: number }>;
+  updatedAt?: Ts;
+}
+
+/** certificates/{certificateId} — lecture publique unitaire (vérification), écriture serveur. */
+export interface Certificate {
+  uid: string;
+  displayName: string;
+  courseId: string;
+  courseTitle: string;
+  durationSec: number;
+  issuedAt: Ts;
+}
+/** users/{uid}/certificates/{courseId} — pointeur vers l'attestation (idempotence par élève et formation). */
+export interface CertificatePointer {
+  certificateId: string;
+  issuedAt: Ts;
+}
+
+/** courses/{courseId}/reviews/{uid} — avis d'un apprenant vérifié, écrit par submitReview. */
+export interface CourseReview {
+  rating: number;
+  text: string;
+  displayName: string;
+  createdAt: Ts;
+  updatedAt: Ts;
+  hidden: boolean;
+}
+export const REVIEW_TEXT_MAX = 2000;
+
+export const phase3Paths = {
+  quizSessions: (u: string) => `users/${u}/quizSessions`,
+  quizSession: (u: string, id: string) => `users/${u}/quizSessions/${id}`,
+  quizAttempts: (u: string) => `users/${u}/quizAttempts`,
+  quizStats: (c: string, l: string) => `quizStats/${c}__${l}`,
+  mastery: (u: string) => `users/${u}/stats/mastery`,
+  certificates: () => "certificates",
+  certificate: (id: string) => `certificates/${id}`,
+  certificatePointer: (u: string, c: string) => `users/${u}/certificates/${c}`,
+  reviews: (c: string) => `courses/${c}/reviews`,
+  review: (c: string, u: string) => `courses/${c}/reviews/${u}`,
+} as const;

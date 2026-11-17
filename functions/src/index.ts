@@ -23,3 +23,7 @@ export * from "./mcp";
 
 // Phase 1 — lecteur
 export * from "./watch";
+
+// Phase 3 — exercices (startQuizAttempt est exporté par ./quiz)
+export * from "./progression";
+export * from "./reviews";

@@ -36,6 +36,9 @@ const LABELS: Record<string, string> = {
   "lesson.cues.propose": "Synchronisation slides appliquée (proposition automatique)",
   // Phase 4 — statistiques
   "stats.refresh": "Statistiques recalculées",
+  // Phase 3 — exercices
+  "review.hide": "Avis masqué",
+  "review.unhide": "Avis réaffiché",
 };
 
 // Phase 7 — MCP

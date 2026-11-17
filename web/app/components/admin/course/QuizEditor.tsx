@@ -1,58 +1,35 @@
+/**
+ * Éditeur de quiz (admin). Phase 3 — exercices : tous les types de question, études de cas, compétences,
+ * minuteur (appliqué côté serveur) et seuil de réussite.
+ * Questions (lisibles par les élèves) et corrigés (quizAnswers, admin uniquement) sont écrits atomiquement.
+ */
 import { doc, getDoc, writeBatch } from "firebase/firestore";
-import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import { paths, type Quiz, type QuizAnswers } from "@shared/models";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { lazy, Suspense, useEffect, useId, useState } from "react";
+import { paths, QUESTION_KINDS, type Course, type QuestionKind, type Quiz, type QuizAnswers, type QuizContext } from "@shared/models";
 import { errorMessage } from "~/lib/api";
 import { db } from "~/lib/firebase";
-import { Alert, Button, cx, Field, Input, Spinner, Textarea } from "~/components/ui";
-import { IconButton, Section, shortId, Toggle, useAction } from "~/components/admin/ui";
+import { useDocument } from "~/lib/firestore-hooks";
+import { Alert, Button, Field, Input, Select, Spinner, Textarea } from "~/components/ui";
+import { IconButton, Section, useAction } from "~/components/admin/ui";
+import { ChoiceEditor, ClozeEditor, MatchingEditor, NumericEditor, OrderingEditor, TrueFalseEditor, type KindEditorProps } from "./quiz/KindEditors";
+import { changeKind, fromStored, KIND_LABELS, newContext, newQuestion, toStored, validate, type EditableQuestion } from "./quiz/model";
 
-interface EditableQuestion {
-  id: string;
-  prompt: string;
-  multiple: boolean;
-  options: { id: string; text: string }[];
-  correct: string[];
-  explanation: string;
-}
-
-const newQuestion = (): EditableQuestion => ({
-  id: shortId("q"),
-  prompt: "",
-  multiple: false,
-  options: [
-    { id: shortId("o"), text: "" },
-    { id: shortId("o"), text: "" },
-  ],
-  correct: [],
-  explanation: "",
-});
-
-function validate(questions: EditableQuestion[], passPercent: number): string[] {
-  const errors: string[] = [];
-  if (questions.length === 0) errors.push("Ajoutez au moins une question.");
-  if (!Number.isInteger(passPercent) || passPercent < 0 || passPercent > 100) errors.push("Le seuil de réussite doit être un entier entre 0 et 100.");
-  questions.forEach((q, i) => {
-    const n = `Question ${i + 1}`;
-    if (!q.prompt.trim()) errors.push(`${n} : l'énoncé est vide.`);
-    const filled = q.options.filter((o) => o.text.trim());
-    if (filled.length < 2) errors.push(`${n} : au moins 2 réponses renseignées sont nécessaires.`);
-    if (filled.length !== q.options.length) errors.push(`${n} : supprimez les réponses vides.`);
-    const correct = q.correct.filter((c) => q.options.some((o) => o.id === c));
-    if (correct.length === 0) errors.push(`${n} : cochez au moins une bonne réponse.`);
-    if (!q.multiple && correct.length > 1) errors.push(`${n} : une seule bonne réponse en choix unique.`);
-  });
-  return errors;
-}
+const SheetEditor = lazy(() => import("./quiz/SheetEditor"));
 
 export function QuizEditor({ courseId, lessonId, lessonTitle }: { courseId: string; lessonId: string; lessonTitle: string }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [questions, setQuestions] = useState<EditableQuestion[]>([]);
+  const [contexts, setContexts] = useState<QuizContext[]>([]);
   const [passPercent, setPassPercent] = useState("70");
+  const [timeLimitMin, setTimeLimitMin] = useState("");
+  const [nextKind, setNextKind] = useState<QuestionKind>("single");
   const [dirty, setDirty] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const { run, isPending } = useAction();
+  const course = useDocument<Course>(paths.course(courseId));
+  const competencyListId = useId();
 
   useEffect(() => {
     let cancelled = false;
@@ -63,17 +40,10 @@ export function QuizEditor({ courseId, lessonId, lessonTitle }: { courseId: stri
         if (cancelled) return;
         const quiz = qs.data() as Quiz | undefined;
         const answers = as.data() as QuizAnswers | undefined;
-        setQuestions(
-          (quiz?.questions ?? []).map((q) => ({
-            id: q.id,
-            prompt: q.prompt,
-            multiple: q.multiple,
-            options: q.options.map((o) => ({ ...o })),
-            correct: answers?.answers?.[q.id] ?? [],
-            explanation: answers?.explanations?.[q.id] ?? "",
-          })),
-        );
+        setQuestions((quiz?.questions ?? []).map((q) => fromStored(q, answers)));
+        setContexts((quiz?.contexts ?? []).map((c) => ({ ...c })));
         setPassPercent(String(quiz?.passPercent ?? 70));
+        setTimeLimitMin(quiz?.timeLimitSec ? String(Math.round((quiz.timeLimitSec / 60) * 10) / 10).replace(".", ",") : "");
         setDirty(false);
         setErrors([]);
       })
@@ -84,44 +54,44 @@ export function QuizEditor({ courseId, lessonId, lessonTitle }: { courseId: stri
     };
   }, [courseId, lessonId]);
 
+  const touch = () => setDirty(true);
   const update = (id: string, patch: (q: EditableQuestion) => EditableQuestion) => {
     setQuestions((all) => all.map((q) => (q.id === id ? patch(q) : q)));
-    setDirty(true);
+    touch();
   };
   const move = (i: number, dir: -1 | 1) => {
     setQuestions((all) => {
       const next = [...all];
       const j = i + dir;
       if (j < 0 || j >= next.length) return all;
-      [next[i], next[j]] = [next[j], next[i]];
+      [next[i], next[j]] = [next[j]!, next[i]!];
       return next;
     });
-    setDirty(true);
+    touch();
   };
-
-  const toggleCorrect = (q: EditableQuestion, optionId: string) =>
-    update(q.id, (x) => ({
-      ...x,
-      correct: x.multiple ? (x.correct.includes(optionId) ? x.correct.filter((c) => c !== optionId) : [...x.correct, optionId]) : [optionId],
-    }));
+  const setContext = (id: string, patch: Partial<QuizContext>) => {
+    setContexts((all) => all.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+    touch();
+  };
 
   const save = () => {
     const pass = Number(passPercent);
-    const errs = validate(questions, pass);
+    const limitRaw = timeLimitMin.trim().replace(",", ".");
+    const limit = limitRaw ? Number(limitRaw) : null;
+    const errs = validate(questions, pass, limit, contexts);
     setErrors(errs);
     if (errs.length) return;
     void run(async () => {
+      const stored = toStored(questions);
       const quiz: Quiz = {
         passPercent: pass,
-        questions: questions.map((q) => ({
-          id: q.id,
-          prompt: q.prompt.trim(),
-          multiple: q.multiple,
-          options: q.options.map((o) => ({ id: o.id, text: o.text.trim() })),
-        })),
+        timeLimitSec: limit ? Math.round(limit * 60) : null,
+        contexts: contexts.map((c) => ({ id: c.id, title: c.title.trim(), md: c.md.trim() })),
+        questions: stored.questions,
       };
       const answers: QuizAnswers = {
-        answers: Object.fromEntries(questions.map((q) => [q.id, q.correct.filter((c) => q.options.some((o) => o.id === c))])),
+        answers: stored.answers,
+        keys: stored.keys,
         explanations: Object.fromEntries(questions.filter((q) => q.explanation.trim()).map((q) => [q.id, q.explanation.trim()])),
       };
       // Questions (lisibles par les élèves) et réponses (admin uniquement) écrites atomiquement.
@@ -140,7 +110,7 @@ export function QuizEditor({ courseId, lessonId, lessonTitle }: { courseId: stri
     <div className="space-y-4">
       <Section
         title={`Quiz — ${lessonTitle}`}
-        description="Les bonnes réponses et explications sont stockées à part, jamais envoyées aux élèves : la correction est faite côté serveur."
+        description="Les bonnes réponses, attendus et explications sont stockés à part, jamais envoyés aux élèves : la correction est faite côté serveur."
         actions={
           <>
             {dirty && <span className="self-center text-xs font-medium text-amber-700">Modifications non enregistrées</span>}
@@ -150,7 +120,7 @@ export function QuizEditor({ courseId, lessonId, lessonTitle }: { courseId: stri
           </>
         }
       >
-        <div className="max-w-xs">
+        <div className="grid max-w-xl gap-4 sm:grid-cols-2">
           <Field label="Seuil de réussite (%)" htmlFor="pass-percent">
             <Input
               id="pass-percent"
@@ -161,11 +131,72 @@ export function QuizEditor({ courseId, lessonId, lessonTitle }: { courseId: stri
               value={passPercent}
               onChange={(e) => {
                 setPassPercent(e.target.value);
-                setDirty(true);
+                touch();
+              }}
+            />
+          </Field>
+          <Field label="Durée (minutes)" htmlFor="time-limit" hint="Laisser vide : pas de minuteur. Le délai est contrôlé par le serveur (+10 s de marge).">
+            <Input
+              id="time-limit"
+              inputMode="decimal"
+              placeholder="Sans minuteur"
+              value={timeLimitMin}
+              onChange={(e) => {
+                setTimeLimitMin(e.target.value);
+                touch();
               }}
             />
           </Field>
         </div>
+      </Section>
+
+      <Section
+        title="Études de cas"
+        description="Un contexte partagé (énoncé, chiffres, documents) affiché avant les questions consécutives qui y sont rattachées."
+        actions={
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              setContexts((all) => [...all, newContext()]);
+              touch();
+            }}
+          >
+            <Plus className="size-4" aria-hidden /> Ajouter une étude de cas
+          </Button>
+        }
+      >
+        {contexts.length === 0 ? (
+          <p className="text-sm text-ink-500">Aucune étude de cas.</p>
+        ) : (
+          <div className="space-y-4">
+            {contexts.map((c, i) => (
+              <div key={c.id} className="space-y-3 rounded-lg bg-ink-50/60 p-4">
+                <div className="flex items-start gap-2">
+                  <div className="flex-1">
+                    <Field label={`Titre de l'étude de cas ${i + 1}`} htmlFor={`${c.id}-title`}>
+                      <Input id={`${c.id}-title`} value={c.title} maxLength={140} onChange={(e) => setContext(c.id, { title: e.target.value })} />
+                    </Field>
+                  </div>
+                  <IconButton
+                    label={`Supprimer l'étude de cas ${i + 1}`}
+                    tone="danger"
+                    onClick={() => {
+                      setContexts((all) => all.filter((x) => x.id !== c.id));
+                      setQuestions((all) => all.map((q) => (q.contextId === c.id ? { ...q, contextId: "" } : q)));
+                      touch();
+                    }}
+                  >
+                    <Trash2 className="size-4" />
+                  </IconButton>
+                </div>
+                <Field label="Contexte (Markdown)" htmlFor={`${c.id}-md`}>
+                  <Textarea id={`${c.id}-md`} rows={5} maxLength={8000} value={c.md} onChange={(e) => setContext(c.id, { md: e.target.value })} />
+                </Field>
+              </div>
+            ))}
+          </div>
+        )}
       </Section>
 
       {errors.length > 0 && (
@@ -179,10 +210,16 @@ export function QuizEditor({ courseId, lessonId, lessonTitle }: { courseId: stri
         </Alert>
       )}
 
+      <datalist id={competencyListId}>
+        {(course.data?.competencies ?? []).map((c) => (
+          <option key={c} value={c} />
+        ))}
+      </datalist>
+
       {questions.map((q, i) => (
         <Section
           key={q.id}
-          title={`Question ${i + 1}`}
+          title={`Question ${i + 1} · ${KIND_LABELS[q.kind]}`}
           actions={
             <>
               <IconButton label="Monter la question" onClick={() => move(i, -1)} disabled={i === 0}>
@@ -196,7 +233,7 @@ export function QuizEditor({ courseId, lessonId, lessonTitle }: { courseId: stri
                 tone="danger"
                 onClick={() => {
                   setQuestions((all) => all.filter((x) => x.id !== q.id));
-                  setDirty(true);
+                  touch();
                 }}
               >
                 <Trash2 className="size-4" />
@@ -205,58 +242,34 @@ export function QuizEditor({ courseId, lessonId, lessonTitle }: { courseId: stri
           }
         >
           <div className="space-y-4">
-            <Field label="Énoncé" htmlFor={`${q.id}-prompt`}>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label="Type de question" htmlFor={`${q.id}-kind`}>
+                <Select id={`${q.id}-kind`} value={q.kind} onChange={(e) => update(q.id, (x) => changeKind(x, e.target.value as QuestionKind))}>
+                  {QUESTION_KINDS.map((k) => (
+                    <option key={k} value={k}>
+                      {KIND_LABELS[k]}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Compétence évaluée" htmlFor={`${q.id}-comp`} hint="Vide : compétences de la formation.">
+                <Input id={`${q.id}-comp`} list={competencyListId} maxLength={60} value={q.competency} onChange={(e) => update(q.id, (x) => ({ ...x, competency: e.target.value }))} />
+              </Field>
+              <Field label="Étude de cas" htmlFor={`${q.id}-ctx`}>
+                <Select id={`${q.id}-ctx`} value={q.contextId} disabled={contexts.length === 0} onChange={(e) => update(q.id, (x) => ({ ...x, contextId: e.target.value }))}>
+                  <option value="">— Aucune —</option>
+                  {contexts.map((c, ci) => (
+                    <option key={c.id} value={c.id}>
+                      {c.title.trim() || `Étude de cas ${ci + 1}`}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+            <Field label={q.kind === "truefalse" ? "Affirmation" : "Énoncé"} htmlFor={`${q.id}-prompt`}>
               <Textarea id={`${q.id}-prompt`} rows={2} className="min-h-0" value={q.prompt} maxLength={1000} onChange={(e) => update(q.id, (x) => ({ ...x, prompt: e.target.value }))} />
             </Field>
-            <Toggle
-              label="Plusieurs bonnes réponses possibles"
-              checked={q.multiple}
-              onChange={(v) => update(q.id, (x) => ({ ...x, multiple: v, correct: v ? x.correct : x.correct.slice(0, 1) }))}
-            />
-            <fieldset>
-              <legend className="mb-2 text-sm font-medium text-ink-800">Réponses — cochez {q.multiple ? "les bonnes réponses" : "la bonne réponse"}</legend>
-              <div className="space-y-2">
-                {q.options.map((o, oi) => {
-                  const isCorrect = q.correct.includes(o.id);
-                  return (
-                    <div key={o.id} className={cx("flex items-center gap-2 rounded-lg p-1.5 ring-1 ring-inset", isCorrect ? "bg-brand-50 ring-brand-200" : "ring-transparent")}>
-                      <input
-                        type={q.multiple ? "checkbox" : "radio"}
-                        name={`${q.id}-correct`}
-                        checked={isCorrect}
-                        onChange={() => toggleCorrect(q, o.id)}
-                        aria-label={`Réponse ${oi + 1} correcte`}
-                        className="size-4 shrink-0 text-brand-600 focus:ring-brand-500"
-                      />
-                      <Input
-                        value={o.text}
-                        maxLength={500}
-                        placeholder={`Réponse ${oi + 1}`}
-                        aria-label={`Texte de la réponse ${oi + 1}`}
-                        onChange={(e) => update(q.id, (x) => ({ ...x, options: x.options.map((y) => (y.id === o.id ? { ...y, text: e.target.value } : y)) }))}
-                      />
-                      <IconButton
-                        label={`Supprimer la réponse ${oi + 1}`}
-                        disabled={q.options.length <= 2}
-                        onClick={() => update(q.id, (x) => ({ ...x, options: x.options.filter((y) => y.id !== o.id), correct: x.correct.filter((c) => c !== o.id) }))}
-                      >
-                        <X className="size-4" />
-                      </IconButton>
-                    </div>
-                  );
-                })}
-              </div>
-              {q.options.length < 8 && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="mt-2"
-                  onClick={() => update(q.id, (x) => ({ ...x, options: [...x.options, { id: shortId("o"), text: "" }] }))}
-                >
-                  <Plus className="size-4" aria-hidden /> Ajouter une réponse
-                </Button>
-              )}
-            </fieldset>
+            <KindEditor q={q} update={(patch) => update(q.id, patch)} />
             <Field label="Explication (affichée après correction)" htmlFor={`${q.id}-expl`}>
               <Textarea id={`${q.id}-expl`} rows={2} className="min-h-0" value={q.explanation} maxLength={2000} onChange={(e) => update(q.id, (x) => ({ ...x, explanation: e.target.value }))} />
             </Field>
@@ -264,15 +277,53 @@ export function QuizEditor({ courseId, lessonId, lessonTitle }: { courseId: stri
         </Section>
       ))}
 
-      <Button
-        variant="secondary"
-        onClick={() => {
-          setQuestions((all) => [...all, newQuestion()]);
-          setDirty(true);
-        }}
-      >
-        <Plus className="size-4" aria-hidden /> Ajouter une question
-      </Button>
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="w-56">
+          <Field label="Type de la nouvelle question" htmlFor="new-kind">
+            <Select id="new-kind" value={nextKind} onChange={(e) => setNextKind(e.target.value as QuestionKind)}>
+              {QUESTION_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {KIND_LABELS[k]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            const last = questions[questions.length - 1];
+            setQuestions((all) => [...all, { ...newQuestion(nextKind), contextId: last?.contextId ?? "" }]);
+            touch();
+          }}
+        >
+          <Plus className="size-4" aria-hidden /> Ajouter une question
+        </Button>
+      </div>
     </div>
   );
+}
+
+function KindEditor(props: KindEditorProps) {
+  switch (props.q.kind) {
+    case "single":
+    case "multiple":
+      return <ChoiceEditor {...props} />;
+    case "truefalse":
+      return <TrueFalseEditor {...props} />;
+    case "numeric":
+      return <NumericEditor {...props} />;
+    case "ordering":
+      return <OrderingEditor {...props} />;
+    case "matching":
+      return <MatchingEditor {...props} />;
+    case "cloze":
+      return <ClozeEditor {...props} />;
+    case "sheet":
+      return (
+        <Suspense fallback={<Spinner />}>
+          <SheetEditor {...props} />
+        </Suspense>
+      );
+  }
 }

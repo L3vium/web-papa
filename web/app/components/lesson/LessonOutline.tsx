@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { LessonStatusIcon, LESSON_TYPE_LABEL } from "~/components/app/CourseVisuals";
 import type { LessonGroup } from "~/components/app/data";
+import { isLessonUnlocked } from "@shared/progression";
 import { cx, formatDuration } from "~/components/ui";
 
 interface Props {
@@ -16,9 +17,12 @@ interface Props {
   hasAccess: boolean;
   currentLessonId: string;
   onNavigate?: () => void;
+  /** Parcours séquentiel : un module s'ouvre quand le précédent est terminé. */
+  sequential?: boolean;
+  bypassSequence?: boolean;
 }
 
-export function LessonOutline({ courseId, groups, completed, hasAccess, currentLessonId, onNavigate }: Props) {
+export function LessonOutline({ courseId, groups, completed, hasAccess, currentLessonId, onNavigate, sequential, bypassSequence }: Props) {
   const currentGroup = groups.find((g) => g.lessons.some((l) => l.id === currentLessonId))?.id;
   const [open, setOpen] = useState<Set<string>>(() => new Set(currentGroup ? [currentGroup] : groups.map((g) => g.id)));
   const currentRef = useRef<HTMLAnchorElement>(null);
@@ -87,7 +91,9 @@ export function LessonOutline({ courseId, groups, completed, hasAccess, currentL
             </h3>
             <ol id={panelId} hidden={!isOpen} className="pb-2">
               {g.lessons.map((l) => {
-                const locked = !hasAccess && !l.freePreview;
+                const locked =
+                  (!hasAccess && !l.freePreview) ||
+                  (hasAccess && !isLessonUnlocked({ sequential, groups, completed, lessonId: l.id, bypass: bypassSequence }));
                 const current = l.id === currentLessonId;
                 return (
                   <li key={l.id}>

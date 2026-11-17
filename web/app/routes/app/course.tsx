@@ -1,11 +1,14 @@
 import { ChevronLeft, Clock, Layers, PlayCircle } from "lucide-react";
 import { useMemo } from "react";
 import { Link, useParams } from "react-router";
+import { CertificateCard } from "~/components/app/CertificateCard";
 import { CourseOutline } from "~/components/app/CourseOutline";
+import { CourseReviews } from "~/components/app/CourseReviews";
 import { LEVEL_LABEL } from "~/components/app/CourseVisuals";
 import { isValidId, progressPercent, useAccess, useCourseOutline, useProgress } from "~/components/app/data";
 import { PageError, PageLoading, PageNotFound } from "~/components/app/PageState";
 import { ProgressBar } from "~/components/app/ProgressBar";
+import { isLessonUnlocked } from "~/components/app/progression";
 import { PurchaseCta } from "~/components/app/PurchaseCta";
 import { Badge, ButtonLink, EmptyState, formatDuration } from "~/components/ui";
 import { privateMeta } from "~/lib/seo";
@@ -40,7 +43,13 @@ export default function AppCourse() {
   const pct = progressPercent(completed.size, total);
 
   // Prochaine leçon : dernière consultée si non terminée, sinon première non terminée accessible.
-  const accessible = ordered.filter((l) => hasAccess || l.freePreview);
+  // Phase 3 — exercices : en parcours séquentiel, « Continuer » ne propose qu'une leçon débloquée.
+  const unlocked = (lessonId: string) =>
+    isLessonUnlocked({ sequential: course.sequential, groups: outline.groups, completed, lessonId, bypass: access.isStaff });
+  const accessible = ordered.filter((l) => (hasAccess || l.freePreview) && (!hasAccess || unlocked(l.id)));
+  const allDone = ordered.length > 0 && ordered.every((l) => completed.has(l.id));
+  // Avis : apprenants inscrits (achat ou abonnement) ayant terminé au moins une leçon publiée.
+  const canReview = (access.ownsCourse(courseId) || access.hasAll) && ordered.some((l) => completed.has(l.id));
   const lastId = progress.data?.lastLessonId;
   const next =
     (lastId && !completed.has(lastId) && accessible.find((l) => l.id === lastId)) ||
@@ -58,6 +67,7 @@ export default function AppCourse() {
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <Badge tone="gold">{LEVEL_LABEL[course.level] ?? course.level}</Badge>
             {!hasAccess && <Badge tone="dark" className="bg-white/10">Non débloquée</Badge>}
+            {course.sequential && <Badge tone="dark" className="bg-white/10">Parcours séquentiel</Badge>}
           </div>
           <h1 className="mt-3 max-w-3xl font-display text-3xl font-semibold sm:text-4xl">{course.title}</h1>
           {course.subtitle && <p className="mt-3 max-w-2xl text-ink-200">{course.subtitle}</p>}
@@ -106,8 +116,18 @@ export default function AppCourse() {
           {outline.groups.length === 0 ? (
             <EmptyState title="Contenu bientôt disponible" description="Les leçons de cette formation sont en cours de préparation." />
           ) : (
-            <CourseOutline courseId={courseId} groups={outline.groups} completed={completed} hasAccess={hasAccess} />
+            <CourseOutline
+              courseId={courseId}
+              groups={outline.groups}
+              completed={completed}
+              hasAccess={hasAccess}
+              sequential={course.sequential}
+              bypassSequence={access.isStaff}
+            />
           )}
+          <div className="mt-12">
+            <CourseReviews courseId={courseId} course={course} canReview={canReview} isStaff={access.isStaff} />
+          </div>
         </section>
         <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
           {!hasAccess && <PurchaseCta courseId={courseId} courseTitle={course.title} />}
@@ -116,6 +136,7 @@ export default function AppCourse() {
               Certaines leçons sont en <strong>aperçu gratuit</strong> : profitez-en pour découvrir la formation.
             </p>
           )}
+          {hasAccess && <CertificateCard courseId={courseId} eligible={allDone} />}
           {hasAccess && (
             <div className="rounded-2xl bg-white p-5 text-sm text-ink-600 ring-1 ring-ink-100">
               <p className="font-semibold text-ink-900">Besoin d'aide ?</p>

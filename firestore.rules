@@ -115,6 +115,13 @@ service cloud.firestore {
       match /quizAnswers/{lessonId} {
         allow read, write: if isAdmin();
       }
+
+      // Phase 3 — exercices : avis vérifiés (écrits par submitReview / adminModerateReview uniquement).
+      // Les requêtes non-admin doivent filtrer `hidden == false`.
+      match /reviews/{reviewerId} {
+        allow read: if (courseReadable() && resource.data.hidden == false) || isAdmin();
+        allow write: if false;
+      }
     }
 
     // ── Vidéos ──
@@ -179,10 +186,26 @@ service cloud.firestore {
         allow write: if false; // webhook Stripe / adminGrantAccess uniquement
       }
 
+      // Phase 3 — exercices : completedAt { lessonId: date } — seule la leçon courante (lastLessonId)
+      // peut y être ajoutée, terminée, à la date du serveur.
+      function completedAtValid() {
+        let next = request.resource.data;
+        let before = resource == null ? {} : resource.data.get('completedAt', {});
+        let changed = next.get('completedAt', {}).diff(before).affectedKeys();
+        return next.get('completedAt', {}) is map
+          && next.get('completedAt', {}).size() <= 500
+          && (changed.size() == 0 || (
+                changed.hasOnly([next.get('lastLessonId', '')])
+                && !(next.lastLessonId in before)
+                && next.lastLessonId in next.completedLessons
+                && next.completedAt[next.lastLessonId] == request.time));
+      }
+
       match /progress/{courseId} {
         allow read: if isOwner() || isAdmin();
         allow create, update: if isOwner() && !isBanned()
-          && request.resource.data.keys().hasOnly(['completedLessons', 'lastLessonId', 'positions', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['completedLessons', 'lastLessonId', 'positions', 'updatedAt', 'completedAt'])
+          && completedAtValid()
           && request.resource.data.completedLessons is list
           && request.resource.data.completedLessons.size() <= 500
           && request.resource.data.positions is map
@@ -248,6 +271,32 @@ service cloud.firestore {
       match /private/{docId} {
         allow read, write: if false;
       }
+
+      // Phase 3 — exercices : tentatives minutées, maîtrise par compétence, pointeurs d'attestation (serveur uniquement).
+      match /quizSessions/{sessionId} {
+        allow read: if isOwner() || isAdmin();
+        allow write: if false; // startQuizAttempt / submitQuiz
+      }
+      match /stats/{statId} {
+        allow read: if isOwner() || isAdmin();
+        allow write: if false; // submitQuiz
+      }
+      match /certificates/{certCourseId} {
+        allow read: if isOwner() || isAdmin();
+        allow write: if false; // issueCertificate
+      }
+    }
+
+    // Phase 3 — exercices : attestations vérifiables publiquement (lecture unitaire, pas d'énumération).
+    match /certificates/{certificateId} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow write: if false; // issueCertificate
+    }
+    // Phase 3 — exercices : statistiques par question (analytique admin), écrites par submitQuiz.
+    match /quizStats/{statId} {
+      allow read: if isAdmin();
+      allow write: if false;
     }
 
     match /profiles/{userId} {
