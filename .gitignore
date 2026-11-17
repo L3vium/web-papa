@@ -15,3 +15,4 @@ service-account*.json
 
 # Claude Code (worktrees des agents, reglages locaux)
 .claude/
+firebase.local.json

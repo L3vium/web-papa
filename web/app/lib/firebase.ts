@@ -57,10 +57,12 @@ function init(): Services {
 
   if (USE_EMULATORS) {
     const host = window.location.hostname;
-    connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
-    connectFirestoreEmulator(db, host, 8080);
-    connectFunctionsEmulator(functions, host, 5001);
-    connectStorageEmulator(storage, host, 9199);
+    // Ports surchargeables (web/.env.development.local) quand plusieurs projets tournent sur la même machine.
+    const port = (name: string, fallback: number) => Number(import.meta.env[`VITE_EMULATOR_PORT_${name}`]) || fallback;
+    connectAuthEmulator(auth, `http://${host}:${port("AUTH", 9099)}`, { disableWarnings: true });
+    connectFirestoreEmulator(db, host, port("FIRESTORE", 8080));
+    connectFunctionsEmulator(functions, host, port("FUNCTIONS", 5001));
+    connectStorageEmulator(storage, host, port("STORAGE", 9199));
   }
   return { app, auth, db, functions, storage };
 }

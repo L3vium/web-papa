@@ -3,6 +3,9 @@ import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
+// Émulateur Functions (port surchargeable : VITE_EMULATOR_PORT_FUNCTIONS dans l'environnement du shell).
+const FUNCTIONS_ORIGIN = `http://127.0.0.1:${process.env.VITE_EMULATOR_PORT_FUNCTIONS || 5001}`;
+
 export default defineConfig({
   plugins: [tailwindcss(), reactRouter()],
   resolve: {
@@ -16,18 +19,18 @@ export default defineConfig({
     // En dev, reproduit les rewrites Firebase Hosting vers l'émulateur Functions.
     proxy: {
       "/api/video-key": {
-        target: "http://127.0.0.1:5001",
+        target: FUNCTIONS_ORIGIN,
         rewrite: () => "/demo-papa/europe-west1/videoKey",
       },
       "/api/stripe-webhook": {
-        target: "http://127.0.0.1:5001",
+        target: FUNCTIONS_ORIGIN,
         rewrite: () => "/demo-papa/europe-west1/stripeWebhook",
       },
       // Phase 7 — MCP : serveur MCP + OAuth (MCP Inspector sur http://localhost:5173/api/mcp).
       ...Object.fromEntries(
         ["/api/mcp", "/.well-known/oauth-protected-resource", "/.well-known/oauth-authorization-server", "/oauth/"].map((p) => [
           p,
-          { target: "http://127.0.0.1:5001", rewrite: (path: string) => `/demo-papa/europe-west1/mcp${path}` },
+          { target: FUNCTIONS_ORIGIN, rewrite: (path: string) => `/demo-papa/europe-west1/mcp${path}` },
         ]),
       ),
     },
