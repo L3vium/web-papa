@@ -20,3 +20,6 @@ export * from "./transcribe";
 export * from "./stats";
 // Phase 7 — MCP
 export * from "./mcp";
+
+// Phase 1 — lecteur
+export * from "./watch";

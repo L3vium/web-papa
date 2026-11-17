@@ -86,7 +86,10 @@ export type LessonType = (typeof LESSON_TYPES)[number];
 export const LESSON_LAYOUTS = ["talking-head", "presenter", "voice-slides"] as const;
 export type LessonLayout = (typeof LESSON_LAYOUTS)[number];
 
-/** Point de synchronisation vidéo → support : à `t` secondes, afficher la slide `slide` à l'étape `step`. */
+/**
+ * Point de synchronisation vidéo → support : à `t` secondes, afficher la slide `slide` à l'étape `step`.
+ * `slide` = position parmi les slides NON masquées, triées par `order` (ce que voit l'apprenant).
+ */
 export interface SlideCue {
   t: number;
   slide: number;
@@ -560,3 +563,48 @@ export const statsPaths = {
   videoStats: () => "videoStats",
   videoStatsDays: (v: string) => `videoStats/${v}/days`,
 } as const;
+
+/* ───────────────────────────── Phase 1 — lecteur ───────────────────────────── */
+
+/** Nombre maximal de saisies conservées par support et par apprenant. */
+export const DECK_DATA_MAX_KEYS = 200;
+/** Longueur maximale d'une saisie (caractères). */
+export const DECK_DATA_MAX_VALUE = 5000;
+/** Nombre maximal de clés modifiées par écriture (les règles valident chacune). */
+export const DECK_DATA_MAX_CHANGED = 10;
+
+/**
+ * users/{uid}/deckData/{courseId}__{lessonId} — saisies de l'apprenant dans un support (champs `input`,
+ * cellules de tableur modifiables). Clés : `{elementId}` ou `{elementId}:{ligne}:{colonne}`.
+ * `changed` liste les clés modifiées par la dernière écriture (les règles valident chacune).
+ */
+export interface DeckLearnerData {
+  values: Record<string, string>;
+  changed: string[];
+  updatedAt: Ts;
+}
+export const deckDataId = (courseId: string, lessonId: string) => `${courseId}__${lessonId}`;
+export const deckDataPath = (uid: string, courseId: string, lessonId: string) => `users/${uid}/deckData/${deckDataId(courseId, lessonId)}`;
+
+/**
+ * Document users/{uid}/watch/{videoId} tel qu'écrit par trackWatch : l'état agrégé plus la séance en cours,
+ * pour qu'un envoi qui prolonge le précédent (même séance, reprise à `lastEnd`) ne compte pas comme un revisionnage.
+ */
+export type UserWatchDoc = UserWatchState & {
+  videoId: string;
+  sessionId?: string;
+  /** Début du segment de lecture continu en cours dans la séance. */
+  segStart?: number;
+  /** Fin du dernier segment reçu (secondes). */
+  lastEnd?: number;
+  /** Dernier numéro d'envoi traité dans la séance. */
+  lastSeq?: number;
+};
+
+/** videoStats/{videoId} et …/days/{yyyy-mm-dd} tels qu'écrits par trackWatch (champs en plus de VideoStats). */
+export type VideoStatsDoc = VideoStats & {
+  /** Nombre de séances de lecture (une par montage du lecteur ayant envoyé des plages). */
+  plays?: number;
+  /** Jour (Europe/Paris) pour les documents journaliers. */
+  day?: string;
+};

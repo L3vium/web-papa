@@ -14,7 +14,7 @@ import { onTaskDispatched } from "firebase-functions/v2/tasks";
 import { getFunctions } from "firebase-admin/functions";
 import type { HttpsError as HttpsErrorType } from "firebase-functions/v2/https";
 import { FUNCTIONS_REGION, LIMITS } from "@shared/constants";
-import { isReadableCourse, paths, storagePaths, type Course, type Lesson, type Video } from "@shared/models";
+import { isReadableCourse, paths, storagePaths, type Course, type Lesson, type Transcript, type Video } from "@shared/models";
 import type { PlaybackTokenPayload } from "@shared/api";
 import { callable, HttpsError } from "./lib/callable";
 import { adminAuth, bucket, db, FieldValue, IS_EMULATOR } from "./lib/admin";
@@ -236,7 +236,10 @@ export const getPlayback = callable(
     const allowed = ctx.isAdmin || lesson.freePreview === true || (await hasCourseAccess(ctx.uid, courseId));
     if (!allowed) throw new HttpsError("permission-denied", "Cette leçon est réservée aux élèves de la formation.");
 
-    const video = (await db.doc(paths.video(lesson.videoId)).get()).data() as Video | undefined;
+    // Phase 1 — lecteur : la retranscription (prête) est servie avec la lecture, après le contrôle d'accès.
+    const [videoSnap, transcriptSnap] = await db.getAll(db.doc(paths.video(lesson.videoId)), db.doc(paths.transcript(lesson.videoId)));
+    const video = videoSnap.data() as Video | undefined;
+    const transcriptDoc = transcriptSnap.data() as Transcript | undefined;
     if (!video || video.status !== "ready" || !video.hlsPrefix) {
       throw new HttpsError("unavailable", "La vidéo est en cours de préparation. Réessayez dans quelques minutes.");
     }
@@ -267,6 +270,10 @@ export const getPlayback = callable(
       token,
       expiresAt: exp * 1000,
       watermark: `${ctx.email || "élève"} · ${ctx.uid.slice(0, 8)}`,
+      transcript:
+        transcriptDoc?.status === "ready" && Array.isArray(transcriptDoc.segments)
+          ? transcriptDoc.segments.map((s) => ({ start: Number(s.start), end: Number(s.end), text: String(s.text ?? "") }))
+          : null,
     };
   },
 );
