@@ -1,7 +1,7 @@
 # Mise en route & déploiement
 
 Ce guide couvre (1) le développement local avec les émulateurs Firebase, puis (2) la mise en production pas à pas.
-Rien n'est déployé automatiquement : chaque étape de production se fait par vous, avec vos comptes.
+Le projet de production est `bank-risk-formation`. **Chaque push sur `main` est déployé automatiquement** par GitHub Actions (`.github/workflows/deploy.yml`) ; les étapes de configuration ci-dessous (comptes, secrets) restent manuelles.
 
 ---
 
@@ -112,6 +112,9 @@ firebase functions:secrets:set VIDEO_TOKEN_SECRET
 (`VIDEO_TOKEN_SECRET` : une longue valeur aléatoire, ex. `openssl rand -hex 32`. `R2_SECRET_ACCESS_KEY` doit exister même sans R2 : mettez `none`.)
 
 ### 2.5 Déployer
+Automatique : un push sur `main` lance `.github/workflows/deploy.yml` (build puis `firebase deploy`). Le workflow s'authentifie sans clé (Workload Identity Federation : pool `github`, compte de service `github-deployer@bank-risk-formation.iam.gserviceaccount.com`, accepté uniquement pour `L3vium/web-papa` sur `main`).
+
+À la main, depuis votre poste :
 ```bash
 npm test
 ```
