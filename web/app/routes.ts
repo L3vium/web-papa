@@ -1,5 +1,14 @@
 import { type RouteConfig, index, layout, prefix, route } from "@react-router/dev/routes";
 
+/** Build statique (forfait gratuit, voir react-router.config.ts) : aucun loader serveur hors pages pré-rendues. */
+const STATIC_SITE = process.env.STATIC_SITE === "1";
+
+/** Fils du forum : URL dynamiques, jamais pré-rendues. */
+const FORUM_DYNAMIC = [
+  route("c/:categoryId", "routes/forum/category.tsx"),
+  route("t/:threadId", "routes/forum/thread.tsx"),
+];
+
 export default [
   // ── Ressources SEO (pré-rendues) ──
   route("sitemap.xml", "routes/sitemap.ts"),
@@ -38,8 +47,7 @@ export default [
     // ── Forum (accès selon config/site.forumAccess) ──
     ...prefix("forum", [
       index("routes/forum/index.tsx"),
-      route("c/:categoryId", "routes/forum/category.tsx"),
-      route("t/:threadId", "routes/forum/thread.tsx"),
+      ...(STATIC_SITE ? [] : FORUM_DYNAMIC),
       route("nouveau", "routes/forum/new-thread.tsx"),
     ]),
     ]), // Phase 8 — SEO : fin du gabarit client-only-public
@@ -83,8 +91,18 @@ export default [
   ]),
   ]), // Phase 8 — SEO : fin du gabarit client-only-private
 
+  // Build statique : les fils du forum ont leur propre instance du gabarit public, sans loader.
+  ...(STATIC_SITE
+    ? [
+        layout("routes/marketing/layout.static.tsx", [
+          layout("routes/client-only.tsx", { id: "client-only-forum-static" }, [...prefix("forum", FORUM_DYNAMIC)]),
+        ]),
+      ]
+    : []),
+
   // Phase 3 — exercices : vérification publique des attestations (non indexée, mise en page d'impression).
   route("attestation/:id", "routes/certificate.tsx"),
 
-  route("*", "routes/not-found.tsx"),
+  // Build statique (forfait gratuit) : variante sans loader, voir react-router.config.ts.
+  route("*", process.env.STATIC_SITE === "1" ? "routes/not-found.static.tsx" : "routes/not-found.tsx"),
 ] satisfies RouteConfig;

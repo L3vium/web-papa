@@ -19,3 +19,5 @@ firebase.local.json
 # Phase 8 — SEO : build serveur copié dans le codebase de la fonction ssr
 ssr/build/
 ssr/node_modules/
+# Config Hosting du build statique (générée par scripts/build-static.mjs)
+firebase.spark.json

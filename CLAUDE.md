@@ -10,8 +10,10 @@
 
 ## Projet Firebase
 - ID : `bank-risk-formation` (`.firebaserc`). Région des Functions : `europe-west1`. Firestore : `eur3`.
-- Le site est rendu côté serveur par la fonction `ssr` : le forfait **Blaze** est obligatoire pour que les pages s'affichent.
-- Compte administrateur : `baptiste.vuliem@outlook.com` (claim `admin`, MFA TOTP exigée pour /admin).
+- **Forfait gratuit Spark, et il doit le rester : le site ne doit rien coûter.** Ne jamais proposer de dépendance payante ni Blaze sans que l'utilisateur le demande.
+- En conséquence, la production est un **site statique** : `npm run build:static` pré-rend les pages publiques et génère `firebase.spark.json` ; le CI déploie `--only hosting,firestore`. Pas de Cloud Functions ni de Storage, donc pas de paiement, de vidéos protégées, de correction serveur des exercices, de MCP ni de MFA (Identity Platform).
+- Le mode SSR (`npm run build`, fonction `ssr`) reste dans le code pour un éventuel passage en Blaze.
+- Compte administrateur : `baptiste.vuliem@outlook.com` (claim `admin`).
 
 ## Leçons
 Voir [tasks/lessons.md](tasks/lessons.md).

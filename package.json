@@ -16,6 +16,7 @@
     "seed": "tsx scripts/seed.ts",
     "seed:stats": "tsx --tsconfig functions/tsconfig.json scripts/seed-stats.ts",
     "build": "npm -w functions run build && npm -w web run build && node scripts/build-ssr.mjs",
+    "build:static": "node scripts/build-static.mjs",
     "serve:ssr": "node scripts/serve-ssr.mjs",
     "typecheck": "npm -w functions run typecheck && npm -w web run typecheck",
     "test": "npm run test:rules && npm -w functions run test && npm -w web run test",
@@ -24,6 +25,7 @@
     "make-admin": "tsx scripts/make-admin.ts",
     "configure-auth": "tsx scripts/configure-auth.ts",
     "deploy": "node scripts/check-deploy.mjs && npm run build && firebase deploy",
+    "deploy:static": "node scripts/check-deploy.mjs && npm run build:static && firebase deploy --config firebase.spark.json --only hosting,firestore",
     "deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes,storage"
   },
   "devDependencies": {

@@ -41,8 +41,10 @@ jobs:
       - name: Check production config
         run: node scripts/check-deploy.mjs
 
-      - name: Build
-        run: npm run build
+      # Forfait gratuit Spark : site statique (pages pré-rendues + gabarit SPA) et règles Firestore, sans
+      # Cloud Functions ni Storage. Le jour où le projet passe en Blaze : `npm run build` puis `firebase deploy`.
+      - name: Build (static)
+        run: npm run build:static
 
-      - name: Deploy
-        run: npx --yes firebase-tools@15 deploy --project bank-risk-formation --non-interactive --force
+      - name: Deploy (Hosting + Firestore rules)
+        run: npx --yes firebase-tools@15 deploy --config firebase.spark.json --only hosting,firestore --project bank-risk-formation --non-interactive --force
