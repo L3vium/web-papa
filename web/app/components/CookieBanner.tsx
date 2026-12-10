@@ -5,7 +5,7 @@
  * - panneau « Personnaliser » réouvrable à tout moment (pied de page, page /cookies).
  * Rien n'est affiché pendant le pré-rendu (état connu seulement côté navigateur).
  */
-import { Cookie, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Button, cx } from "~/components/ui";
@@ -67,7 +67,7 @@ function PreferencesDialog() {
       ref={ref}
       aria-labelledby={titleId}
       onClose={closePreferences}
-      className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl bg-white p-0 text-ink-900 shadow-2xl backdrop:bg-ink-950/60 backdrop:backdrop-blur-sm"
+      className="light-sheet m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl p-0 shadow-2xl backdrop:bg-ink-950/60 backdrop:backdrop-blur-sm"
     >
       <div className="flex items-start justify-between gap-4 border-b border-ink-100 p-6">
         <div>
@@ -127,31 +127,24 @@ export function CookieBanner() {
       {showBanner && (
         <section
           aria-label="Gestion des cookies"
-          className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-3xl rounded-2xl bg-white p-5 text-ink-900 shadow-2xl ring-1 ring-ink-200 sm:inset-x-6 sm:bottom-6 sm:p-6"
+          className="fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-3xl flex-col gap-3 rounded-xl bg-panel p-4 text-sm text-mute shadow-2xl ring-1 ring-line sm:flex-row sm:items-center"
         >
-          <div className="flex gap-4">
-            <Cookie aria-hidden className="mt-0.5 hidden size-6 shrink-0 text-gold-500 sm:block" />
-            <div className="min-w-0">
-              <h2 className="font-semibold">Votre vie privée, votre choix</h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-ink-600">
-                Nous utilisons uniquement les traceurs nécessaires au fonctionnement du site (connexion, sécurité, paiement). Avec votre
-                accord, nous pourrions mesurer l'audience pour améliorer nos contenus. Refuser n'a aucune conséquence sur votre accès.{" "}
-                <Link to="/cookies" className="font-medium text-ink-900 underline underline-offset-2">
-                  En savoir plus
-                </Link>
-              </p>
-              <div className="mt-4 grid gap-2 sm:grid-cols-3">
-                <Button variant="secondary" onClick={rejectAll}>
-                  Tout refuser
-                </Button>
-                <Button variant="secondary" onClick={openPreferences}>
-                  Personnaliser
-                </Button>
-                <Button variant="secondary" onClick={acceptAll}>
-                  Tout accepter
-                </Button>
-              </div>
-            </div>
+          <p className="flex-1">
+            Cookies nécessaires uniquement, sauf accord pour la mesure d'audience.{" "}
+            <Link to="/cookies" className="text-fg underline underline-offset-2">
+              En savoir plus
+            </Link>
+          </p>
+          <div className="flex shrink-0 gap-2">
+            <button type="button" onClick={openPreferences} className="rounded-lg px-3 py-1.5 font-medium hover:text-fg">
+              Choisir
+            </button>
+            <button type="button" onClick={rejectAll} className="rounded-lg px-3 py-1.5 font-medium text-fg ring-1 ring-line hover:bg-white/5">
+              Refuser
+            </button>
+            <button type="button" onClick={acceptAll} className="rounded-lg bg-fg px-3 py-1.5 font-semibold text-canvas hover:bg-white">
+              Accepter
+            </button>
           </div>
         </section>
       )}

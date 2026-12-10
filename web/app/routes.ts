@@ -3,12 +3,6 @@ import { type RouteConfig, index, layout, prefix, route } from "@react-router/de
 /** Build statique (forfait gratuit, voir react-router.config.ts) : aucun loader serveur hors pages pré-rendues. */
 const STATIC_SITE = process.env.STATIC_SITE === "1";
 
-/** Fils du forum : URL dynamiques, jamais pré-rendues. */
-const FORUM_DYNAMIC = [
-  route("c/:categoryId", "routes/forum/category.tsx"),
-  route("t/:threadId", "routes/forum/thread.tsx"),
-];
-
 export default [
   // ── Ressources SEO (pré-rendues) ──
   route("sitemap.xml", "routes/sitemap.ts"),
@@ -19,17 +13,8 @@ export default [
     index("routes/marketing/home.tsx"),
     route("formations", "routes/marketing/courses.tsx"),
     route("formations/:slug", "routes/marketing/course.tsx"),
-    // Phase 8 — SEO : pages piliers (silos) + ressources (longue traîne). Les pages « métiers » sont retirées
-    // (redirections 301 dans firebase.json).
-    route("risques-bancaires", "routes/marketing/pillar.tsx", { id: "pillar-risques" }),
-    route("conformite-bancaire", "routes/marketing/pillar.tsx", { id: "pillar-conformite" }),
-    route("rse-finance-durable", "routes/marketing/pillar.tsx", { id: "pillar-rse" }),
-    route("ressources", "routes/marketing/resources.tsx"),
-    route("ressources/glossaire", "routes/marketing/glossary.tsx"),
-    route("ressources/:slug", "routes/marketing/article.tsx"),
-    route("tarifs", "routes/marketing/pricing.tsx"),
-    route("faq", "routes/marketing/faq.tsx"),
-    route("a-propos", "routes/marketing/about.tsx"),
+    // Site épuré : piliers, ressources, glossaire, tarifs, FAQ et à-propos sont retirés (301 vers /formations
+    // dans firebase.json).
     route("mentions-legales", "routes/marketing/legal-notice.tsx"),
     route("cgv", "routes/marketing/terms.tsx"),
     route("confidentialite", "routes/marketing/privacy.tsx"),
@@ -47,7 +32,8 @@ export default [
     // ── Forum (accès selon config/site.forumAccess) ──
     ...prefix("forum", [
       index("routes/forum/index.tsx"),
-      ...(STATIC_SITE ? [] : FORUM_DYNAMIC),
+      route("c/:categoryId", "routes/forum/category.tsx"),
+      route("t/:threadId", "routes/forum/thread.tsx"),
       route("nouveau", "routes/forum/new-thread.tsx"),
     ]),
     ]), // Phase 8 — SEO : fin du gabarit client-only-public
@@ -58,8 +44,8 @@ export default [
   // ── Espace membre (SPA, connexion requise) ──
   layout("routes/app/layout.tsx", [
     ...prefix("app", [
-      index("routes/app/dashboard.tsx"),
-      route("formations/:courseId", "routes/app/course.tsx"),
+      index("routes/app/to-catalog.tsx"),
+      route("formations/:courseId", "routes/app/to-course.tsx"),
       route("formations/:courseId/:lessonId", "routes/app/lesson.tsx"),
       route("commande/:productId", "routes/app/checkout.tsx"),
       route("paiement/succes", "routes/app/checkout-success.tsx"),
@@ -90,15 +76,6 @@ export default [
     ]),
   ]),
   ]), // Phase 8 — SEO : fin du gabarit client-only-private
-
-  // Build statique : les fils du forum ont leur propre instance du gabarit public, sans loader.
-  ...(STATIC_SITE
-    ? [
-        layout("routes/marketing/layout.static.tsx", [
-          layout("routes/client-only.tsx", { id: "client-only-forum-static" }, [...prefix("forum", FORUM_DYNAMIC)]),
-        ]),
-      ]
-    : []),
 
   // Phase 3 — exercices : vérification publique des attestations (non indexée, mise en page d'impression).
   route("attestation/:id", "routes/certificate.tsx"),

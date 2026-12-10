@@ -2,7 +2,7 @@ import { getAdditionalUserInfo } from "firebase/auth";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { LIMITS } from "@shared/constants";
-import { AuthCard, OrDivider } from "~/components/auth/AuthCard";
+import { AuthCard, GOOGLE_SIGNIN, OrDivider } from "~/components/auth/AuthCard";
 import { GoogleButton } from "~/components/auth/GoogleButton";
 import { PasswordInput } from "~/components/auth/PasswordInput";
 import { passwordMeetsPolicy, PasswordStrength } from "~/components/auth/PasswordStrength";
@@ -220,9 +220,13 @@ export default function Signup() {
         </Button>
       </form>
 
-      <OrDivider />
-      <GoogleButton label="S'inscrire avec Google" onClick={onGoogle} loading={busy === "google"} disabled={busy !== null} />
-      <p className="mt-4 text-center text-xs text-ink-500">L'inscription avec Google vaut acceptation des CGV et de la politique de confidentialité (case ci-dessus).</p>
+      {GOOGLE_SIGNIN && (
+        <>
+          <OrDivider />
+          <GoogleButton label="S'inscrire avec Google" onClick={onGoogle} loading={busy === "google"} disabled={busy !== null} />
+          <p className="mt-4 text-center text-xs text-ink-500">L'inscription avec Google vaut acceptation des CGV et de la politique de confidentialité (case ci-dessus).</p>
+        </>
+      )}
     </AuthCard>
   );
 }

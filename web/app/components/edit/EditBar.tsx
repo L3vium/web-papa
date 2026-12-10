@@ -140,7 +140,7 @@ export function EditToolbar({
 
   if (mode.learnerView)
     return (
-      <div role="region" aria-label={`Aperçu ${audience}`} className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink-950/90 py-1.5 pr-1.5 pl-4 text-sm text-white shadow-xl backdrop-blur">
+      <div role="region" aria-label={`Aperçu ${audience}`} className="fixed inset-x-0 bottom-4 z-40 mx-auto flex w-fit items-center gap-2 rounded-full bg-ink-950/90 py-1.5 pr-1.5 pl-4 text-sm text-white shadow-xl backdrop-blur">
         <Eye className="size-4 text-gold-300" aria-hidden />
         <span>{audience === "apprenant" ? "Vue apprenant : contenu publié uniquement" : "Vue visiteur : version publiée"}</span>
         <button type="button" onClick={() => setEditMode({ learnerView: false })} className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20">
@@ -153,7 +153,7 @@ export function EditToolbar({
     <div
       role="toolbar"
       aria-label={label}
-      className="fixed bottom-4 left-1/2 z-40 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-full bg-ink-950/95 p-1.5 text-sm text-white shadow-2xl ring-1 ring-white/10 backdrop-blur"
+      className="fixed inset-x-0 bottom-4 z-40 mx-auto flex w-fit max-w-[calc(100vw-1.5rem)] items-center gap-1 overflow-x-auto rounded-full bg-ink-950/95 p-1.5 text-sm text-white shadow-2xl ring-1 ring-white/10 backdrop-blur"
     >
       <button
         type="button"

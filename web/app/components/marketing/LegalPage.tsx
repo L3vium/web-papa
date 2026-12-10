@@ -8,7 +8,6 @@ import { Scale } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { LEGAL, isTodo } from "~/content/legal";
-import { PageHero } from "./primitives";
 
 export interface LegalSection {
   id: string;
@@ -46,18 +45,11 @@ export function LegalPage({
   sections: LegalSection[];
 }) {
   return (
-    <main>
-      <PageHero
-        crumbs={[
-          { name: "Accueil", path: "/" },
-          { name: title, path },
-        ]}
-        eyebrow="Informations légales"
-        title={title}
-        lead={lead}
-      >
-        <p className="mt-6 text-sm text-ink-400">Dernière mise à jour : {LEGAL.updatedAt}</p>
-      </PageHero>
+    <main className="container-page pt-14 pb-20">
+      <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl">{title}</h1>
+      {lead && <div className="mt-4 max-w-2xl text-mute">{lead}</div>}
+      <p className="mt-3 text-sm text-mute">Dernière mise à jour : {LEGAL.updatedAt}</p>
+      <div className="light-sheet mt-10 overflow-hidden rounded-2xl bg-white">
 
       <div className="container-page grid gap-10 py-12 lg:grid-cols-[240px_1fr] lg:py-16">
         <aside className="lg:sticky lg:top-24 lg:self-start">
@@ -107,6 +99,7 @@ export function LegalPage({
             ))}
           </div>
         </div>
+      </div>
       </div>
     </main>
   );

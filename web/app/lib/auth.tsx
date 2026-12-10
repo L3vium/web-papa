@@ -220,7 +220,7 @@ export function resolveTotp(resolver: MultiFactorResolver, hint: MultiFactorInfo
  * Redirection post-connexion sûre : uniquement un chemin relatif du même site
  * (pas de `//evil.com`, `/\evil.com`, schéma, caractère de contrôle ni boucle vers les pages d'auth).
  */
-export function safeRedirect(raw: string | null | undefined, fallback = "/app"): string {
+export function safeRedirect(raw: string | null | undefined, fallback = "/formations"): string {
   if (!raw || raw.length > 2048) return fallback;
   if (!raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) return fallback;
   // eslint-disable-next-line no-control-regex

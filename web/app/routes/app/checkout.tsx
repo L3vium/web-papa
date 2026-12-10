@@ -56,7 +56,7 @@ export default function Checkout() {
         title={isSub ? "Vous êtes déjà abonné(e)" : "Vous avez déjà accès à cette formation"}
         description={isSub ? "Votre abonnement Accès total est actif : tout le catalogue est débloqué." : "Inutile de payer à nouveau : la formation est déjà dans votre espace."}
         action={
-          <ButtonLink to={isSub || !courseId ? "/app" : `/app/formations/${courseId}`}>{isSub ? "Mes formations" : "Accéder à la formation"}</ButtonLink>
+          <ButtonLink to={isSub || !courseId ? "/app" : `/formations/${courseId}`}>{isSub ? "Mes formations" : "Accéder à la formation"}</ButtonLink>
         }
       />
     );
@@ -93,7 +93,7 @@ export default function Checkout() {
 
   return (
     <main className="container-page max-w-5xl py-8 sm:py-12">
-      <Link to={courseId ? `/app/formations/${courseId}` : "/tarifs"} className="inline-flex items-center gap-1 text-sm text-ink-500 hover:text-ink-800">
+      <Link to={courseId ? `/formations/${courseId}` : "/tarifs"} className="inline-flex items-center gap-1 text-sm text-ink-500 hover:text-ink-800">
         <ChevronLeft className="size-4" aria-hidden />
         Retour
       </Link>
