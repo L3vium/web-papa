@@ -27,9 +27,11 @@ export default function Suspended() {
         <p className="mt-2 text-sm text-ink-500">
           Si vous pensez qu'il s'agit d'une erreur ou souhaitez plus d'informations, contactez notre équipe : nous vous répondrons rapidement.
         </p>
-        <a href={`mailto:${BRAND.supportEmail}`} className="mt-4 font-semibold text-brand-700 hover:underline">
-          {BRAND.supportEmail}
-        </a>
+        {BRAND.supportEmail && (
+          <a href={`mailto:${BRAND.supportEmail}`} className="mt-4 font-semibold text-brand-700 hover:underline">
+            {BRAND.supportEmail}
+          </a>
+        )}
         {user && (
           <Button variant="secondary" className="mt-6" onClick={logout}>
             Se déconnecter
