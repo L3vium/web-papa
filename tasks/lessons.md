@@ -28,3 +28,9 @@
   plus `VITE_EMULATOR_PORT_*` instead of killing processes you did not start.
 - The HLS key URL is baked at encode time from PUBLIC_SITE_URL: it must match the dev port.
 - Dev proxies must preserve the query string (`/api/video-key?v=…`).
+
+## Static build (free Spark plan)
+- With `ssr:false` + `prerender`, a route with a `loader` must have every descendant URL prerendered: dynamic
+  children (forum threads) need their own loader-less instance of the layout (routes.ts, STATIC_SITE branch).
+- A splat route with a loader (`*` → not-found) is invalid in that mode: swap it for a loader-less variant.
+- Check billing before planning a deploy: Functions, Storage default bucket and Identity Platform all need Blaze.

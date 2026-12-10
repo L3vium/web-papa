@@ -57,6 +57,18 @@ npm run typecheck
 
 ## 2. Mise en production
 
+### 2.0 Mode actuel : gratuit (forfait Spark, aucun coût possible)
+Le projet `bank-risk-formation` reste en forfait **Spark** : Google ne peut rien facturer. La production est donc un **site statique** :
+- `npm run build:static` pré-rend toutes les pages publiques (accueil, catalogue, fiches formations, pages piliers, ressources, pages légales, sitemap) et produit un gabarit SPA pour le reste (/connexion, /app, /admin, forum) ;
+- il génère `firebase.spark.json` (mêmes en-têtes et redirections que `firebase.json`, sans réécriture vers des fonctions) ;
+- le CI déploie `--only hosting,firestore` à chaque push sur `main`.
+
+Ce qui fonctionne : site public, inscription et connexion par e-mail, lecture Firestore côté navigateur.
+Ce qui ne fonctionne pas sans Cloud Functions (forfait Blaze) : paiement Stripe, vidéos protégées, correction des exercices côté serveur, création automatique des documents `users/{uid}` à l'inscription, actions admin passant par des fonctions, connecteur MCP, Storage, MFA TOTP (Identity Platform).
+Les pages publiques sont figées au moment du build (catalogue éditorial) : une modification de contenu apparaît au déploiement suivant.
+
+Le reste de cette section décrit la mise en production complète, pour le jour où le projet passerait en Blaze.
+
 ### 2.1 Projet Firebase
 1. Créez un projet sur https://console.firebase.google.com, passez au **forfait Blaze** (obligatoire pour Cloud Functions/Stripe) et **créez une alerte budgétaire** (ex. 10 €/mois) dans Google Cloud Billing.
 2. **Firestore** : créez la base en mode production, emplacement **`eur3`** (ou `europe-west1`) — définitif.

@@ -42,8 +42,9 @@ const hosting = {
   ...config.hosting,
   rewrites: [...config.hosting.rewrites.filter((r) => !r.function && !r.run), { source: "**", destination: "/__spa-fallback.html" }],
 };
-// Les pages pré-rendues changent à chaque déploiement : pas de cache navigateur long (les /assets restent immuables).
-hosting.headers = [...hosting.headers, { source: "**/*.@(html|data)", headers: [{ key: "Cache-Control", value: "public, max-age=0, s-maxage=300" }] }];
+// Les pages pré-rendues changent à chaque déploiement : revalidées à chaque visite (le CDN de Hosting est purgé au
+// déploiement). Règle placée AVANT celle de /assets/**, qui la surcharge (fichiers versionnés, immuables).
+hosting.headers = [{ source: "**", headers: [{ key: "Cache-Control", value: "no-cache" }] }, ...hosting.headers];
 
 const spark = { hosting, firestore: config.firestore, auth: config.auth, emulators: config.emulators };
 writeFileSync(resolve(root, "firebase.spark.json"), JSON.stringify(spark, null, 2) + "\n");
