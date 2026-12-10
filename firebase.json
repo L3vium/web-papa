@@ -6,7 +6,6 @@
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "redirects": [
       { "source": "/metiers", "destination": "/formations", "type": 301 },
-      { "source": "/metiers/risk-manager-conformite", "destination": "/risques-bancaires", "type": 301 },
       { "source": "/metiers/**", "destination": "/formations", "type": 301 },
       { "source": "/formations/fondamentaux-finance-entreprise", "destination": "/formations/risk-management-conformite", "type": 301 },
       { "source": "/formations/audit-financier", "destination": "/formations/risk-management-conformite", "type": 301 },
@@ -15,7 +14,16 @@
       { "source": "/formations/gestion-de-patrimoine", "destination": "/formations/protection-clientele-mif2-abus-de-marche", "type": 301 },
       { "source": "/formations/excel-modelisation-financiere", "destination": "/formations", "type": 301 },
       { "source": "/formations/controle-de-gestion", "destination": "/formations", "type": 301 },
-      { "source": "/formations/fusions-acquisitions-lbo", "destination": "/formations", "type": 301 }
+      { "source": "/formations/fusions-acquisitions-lbo", "destination": "/formations", "type": 301 },
+      { "source": "/risques-bancaires", "destination": "/formations", "type": 301 },
+      { "source": "/conformite-bancaire", "destination": "/formations", "type": 301 },
+      { "source": "/rse-finance-durable", "destination": "/formations", "type": 301 },
+      { "source": "/ressources", "destination": "/formations", "type": 301 },
+      { "source": "/ressources/**", "destination": "/formations", "type": 301 },
+      { "source": "/tarifs", "destination": "/formations", "type": 301 },
+      { "source": "/faq", "destination": "/formations", "type": 301 },
+      { "source": "/a-propos", "destination": "/", "type": 301 },
+      { "source": "/metiers/risk-manager-conformite", "destination": "/formations", "type": 301 }
     ],
     "rewrites": [
       { "source": "/api/video-key", "function": { "functionId": "videoKey", "region": "europe-west1" } },

@@ -1,507 +1,246 @@
 /**
- * Fiche formation (rendu serveur) — structure inspirée des grandes plateformes de cours en ligne :
- * en-tête, « ce que vous allez apprendre », programme, prérequis, description, formateur, avis, FAQ,
- * carte d'achat collante (desktop) et barre d'achat (mobile).
+ * Page d'une formation (publique) : titre, description courte, programme numéroté.
  *
- * Données : loadCoursePage (Firestore : statut, programme publié, notes, surcharges courseMarketing/{slug},
- * avis courses/{slug}/reviews) avec repli sur le catalogue éditorial.
+ * Rendu immédiat (et pré-rendu HTML) depuis le catalogue intégré, puis données Firestore en direct.
+ * Pour un admin, c'est aussi l'éditeur : barre flottante « Mode édition » (titre, sous-titre et description
+ * modifiables en place, programme modifiable, statut, pôle, niveau, suppression) et « Voir comme apprenant »
+ * pour masquer toute l'interface d'administration.
  */
-import { getDomain, LEVEL_LABELS, formatMinutes } from "@shared/catalog";
-import { isPurchasableCourse } from "@shared/models";
-import {
-  ArrowRight,
-  BookOpenText,
-  CalendarClock,
-  Check,
-  CirclePlay,
-  Clock,
-  CreditCard,
-  FileText,
-  Infinity as InfinityIcon,
-  ListChecks,
-  Lock,
-  MessagesSquare,
-  Star,
-  Target,
-  UserRound,
-} from "lucide-react";
-import { data, Link } from "react-router";
+import { getCourse } from "@shared/catalog";
+import type { Course, CourseLevel } from "@shared/models";
+import { ArrowRight, Lock } from "lucide-react";
+import { Suspense, useMemo } from "react";
+import { Link, useParams } from "react-router";
 import type { Route } from "./+types/course";
-import { CourseCard, RatingInline } from "~/components/marketing/cards";
-import { Curriculum } from "~/components/marketing/Curriculum";
-import { eur, usePrices } from "~/components/marketing/prices";
-import { Breadcrumbs, DarkBackdrop, FaqList, SectionHeading } from "~/components/marketing/primitives";
-import { InstructorSection, RiskReversal } from "~/components/marketing/sections";
-import { Badge, buttonClass, cx } from "~/components/ui";
-import { ARTICLES } from "~/content/articles";
-import { PRODUCT_IDS, checkoutPath } from "~/content/pricing";
-import { CourseText, EditableBlock, MarketingEditable, useMarketingCourse, useMarketingEditing } from "~/components/edit/marketing";
-import { courseStats, formatRating, useMarketingShell, type PublicCourse, type PublicReview } from "~/lib/marketing-data";
-import { loadCoursePage, loadShell } from "~/lib/marketing.server";
-import { breadcrumbJsonLd, courseJsonLd, faqJsonLd, seo } from "~/lib/seo";
+import { LEVEL_LABEL, LessonTypeIcon } from "~/components/app/CourseVisuals";
+import {
+  EditableMarkdown,
+  EditableText,
+  EditSessionProvider,
+  LazyCourseAdminActions,
+  LazyCurriculumBoard,
+  LazyEditBar,
+  useCourseView,
+  useEditSession,
+} from "~/components/edit";
+import { Markdown } from "~/components/Markdown";
+import { cx, Spinner } from "~/components/ui";
+import { useAuth } from "~/lib/auth";
+import { catalogOutline, DOMAIN_TONE, domainName, formatTotal, type OutlineGroup } from "~/lib/courses";
+import type { WithId } from "~/lib/firestore-hooks";
+import { breadcrumbJsonLd, seo } from "~/lib/seo";
 
-export async function loader({ params }: Route.LoaderArgs) {
-  const [page, shell] = await Promise.all([loadCoursePage(params.slug), loadShell()]);
-  if (!page) throw data(null, { status: 404 });
-  const { course } = page;
-  const priceEur = shell.prices.course[course.slug] ?? course.priceEur;
-  return { ...page, priceEur };
-}
-
-const crumbsFor = (c: PublicCourse) => {
-  const d = getDomain(c.domain);
-  return [
-    { name: "Accueil", path: "/" },
-    { name: d.name, path: d.path },
-    { name: c.title, path: `/formations/${c.slug}` },
-  ];
-};
-
-export const meta: Route.MetaFunction = ({ loaderData }) => {
-  if (!loaderData) {
-    return seo({ title: "Formation introuvable", description: "Cette formation n'existe pas ou n'est plus proposée.", path: "/formations", noindex: true });
-  }
-  const { course: c, priceEur } = loaderData;
-  const listed = c.status === "published";
+export const meta: Route.MetaFunction = ({ params }) => {
+  const c = getCourse(params.slug ?? "");
+  if (!c) return [{ title: "Formation" }];
   return seo({
     title: c.metaTitle,
     description: c.metaDescription,
     path: `/formations/${c.slug}`,
-    type: "product",
-    noindex: !listed,
     jsonLd: [
-      ...courseJsonLd({ course: c, priceEur, purchasable: isPurchasableCourse(c), totalMin: courseStats(c).totalMin }),
-      breadcrumbJsonLd(crumbsFor(c)),
-      faqJsonLd(c.faq),
+      breadcrumbJsonLd([
+        { name: "Formations", path: "/formations" },
+        { name: c.title, path: `/formations/${c.slug}` },
+      ]),
     ],
   });
 };
 
-const dateFr = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { month: "long", year: "numeric", timeZone: "Europe/Paris" });
-
-/* ───────────── Carte d'achat ───────────── */
-
-function BuyBox({ course, price, compareAt, monthly }: { course: PublicCourse; price: number; compareAt?: number; monthly: number }) {
-  const stats = courseStats(course);
-  const productId = PRODUCT_IDS.course(course.slug);
-  return (
-    <div className="rounded-2xl bg-white p-6 shadow-xl ring-1 ring-ink-100">
-      <p className="text-sm font-medium text-ink-500">Accès à la formation</p>
-      <p className="mt-1 flex items-baseline gap-3">
-        <span className="font-display text-4xl font-semibold tracking-tight text-ink-950">{eur(price)}</span>
-        {compareAt && compareAt > price && <s className="text-lg text-ink-400">{eur(compareAt)}</s>}
-      </p>
-      <p className="mt-1 text-sm text-ink-500">Paiement unique TTC · ou en 3x/4x avec Klarna</p>
-      <Link to={checkoutPath(productId)} className={buttonClass("primary", "lg", "mt-6 w-full")}>
-        Acheter la formation
-        <ArrowRight aria-hidden className="size-4" />
-      </Link>
-      <Link to="/inscription" className={buttonClass("secondary", "md", "mt-3 w-full")}>
-        Essayer les leçons gratuites
-      </Link>
-      <p className="mt-5 text-sm font-semibold text-ink-900">Cette formation comprend :</p>
-      <ul className="mt-3 space-y-2.5 text-sm text-ink-700">
-        {[
-          stats.videoMin > 0 && { icon: Clock, t: `${formatMinutes(stats.videoMin)} de vidéo · ${stats.lessons} leçons` },
-          stats.quizzes > 0 && { icon: ListChecks, t: `${stats.quizzes} quiz corrigés et expliqués` },
-          { icon: FileText, t: "Fiches, modèles et check-lists téléchargeables" },
-          { icon: MessagesSquare, t: "Accès au forum d'entraide" },
-          { icon: InfinityIcon, t: "Accès durable et mises à jour réglementaires incluses" },
-        ]
-          .filter((x): x is { icon: typeof Clock; t: string } => Boolean(x))
-          .map(({ icon: Icon, t }) => (
-            <li key={t} className="flex gap-2.5">
-              <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-600" />
-              {t}
-            </li>
-          ))}
-      </ul>
-      <div className="mt-6 rounded-xl bg-ink-50 p-4 text-sm">
-        <p className="font-semibold text-ink-900">Plusieurs sujets à couvrir ?</p>
-        <p className="mt-1 text-ink-600">
-          Tout le catalogue avec l'Accès total, dès {eur(monthly)}/mois, sans engagement.{" "}
-          <Link to="/tarifs" className="font-semibold text-brand-700 hover:underline">
-            Voir l'abonnement
-          </Link>
-        </p>
-      </div>
-      <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-ink-500">
-        <Lock aria-hidden className="size-3.5" />
-        Paiement sécurisé par Stripe
-      </p>
-    </div>
-  );
+/** Ce que la page affiche, quelle que soit la source (catalogue ou Firestore). */
+interface Shown {
+  title: string;
+  subtitle: string;
+  description: string;
+  domain?: Course["domain"];
+  level: CourseLevel;
+  groups: OutlineGroup[];
 }
 
-function ArchivedBox({ course }: { course: PublicCourse }) {
-  const d = getDomain(course.domain);
-  return (
-    <div className="rounded-2xl bg-white p-6 shadow-xl ring-1 ring-ink-100">
-      <p className="font-semibold text-ink-950">Formation retirée de la vente</p>
-      <p className="mt-2 text-sm leading-relaxed text-ink-600">
-        Les personnes qui l'ont achetée conservent leur accès depuis leur espace. Découvrez les formations actuelles du pôle {d.name.toLowerCase()}.
-      </p>
-      <Link to={d.path} className={buttonClass("primary", "md", "mt-5 w-full")}>
-        Voir le pôle {d.shortName}
-      </Link>
-    </div>
-  );
-}
+export default function CoursePage() {
+  const slug = useParams().slug ?? "";
+  const view = useCourseView(slug);
+  const snapshot = getCourse(slug);
 
-/* ───────────── Avis ───────────── */
-
-function Stars({ value }: { value: number }) {
   return (
-    <span className="inline-flex" aria-hidden>
-      {[1, 2, 3, 4, 5].map((i) => (
-        <Star key={i} className={cx("size-4", i <= Math.round(value) ? "fill-gold-400 text-gold-400" : "text-ink-200")} />
-      ))}
-    </span>
-  );
-}
-
-function Reviews({ course, reviews }: { course: PublicCourse; reviews: PublicReview[] }) {
-  if (!(course.ratingCount && course.ratingCount >= 1) && reviews.length === 0) return null;
-  return (
-    <section aria-labelledby="avis-titre">
-      <h2 id="avis-titre" className="font-display text-2xl font-semibold text-ink-950 sm:text-3xl">
-        Avis des apprenants
-      </h2>
-      {course.ratingCount && course.ratingAvg ? (
-        <p className="mt-3 flex items-center gap-3">
-          <span className="font-display text-4xl font-semibold text-ink-950">{formatRating(course.ratingAvg)}</span>
-          <span>
-            <Stars value={course.ratingAvg} />
-            <span className="block text-sm text-ink-500">
-              {course.ratingCount} avis d'acheteurs vérifiés
-              <span className="sr-only"> — note moyenne {formatRating(course.ratingAvg)} sur 5</span>
-            </span>
-          </span>
-        </p>
-      ) : null}
-      {reviews.length > 0 && (
-        <ul className="mt-6 grid gap-4 md:grid-cols-2">
-          {reviews.map((r) => (
-            <li key={r.id}>
-              <figure className="h-full rounded-2xl p-5 ring-1 ring-ink-100">
-                <div className="flex items-center justify-between gap-3">
-                  <Stars value={r.rating} />
-                  <span className="sr-only">Note : {r.rating} sur 5</span>
-                  {r.createdAt && (
-                    <time dateTime={r.createdAt} className="text-xs text-ink-500">
-                      {dateFr(r.createdAt)}
-                    </time>
-                  )}
-                </div>
-                <blockquote className="mt-3 leading-relaxed text-ink-800">{r.text}</blockquote>
-                <figcaption className="mt-3 text-sm font-semibold text-ink-900">{r.author}</figcaption>
-              </figure>
-            </li>
-          ))}
-        </ul>
+    <EditSessionProvider courseId={slug} course={view.liveCourse} lessons={view.lessons} drafts={view.drafts} enabled={view.editing}>
+      <CourseBody slug={slug} view={view} snapshot={snapshot} />
+      {view.access.isStaff && !view.loading && view.liveCourse && (
+        <Suspense fallback={null}>
+          <LazyEditBar courseId={slug} status={view.liveCourse.status}>
+            {view.editing && view.course && <LazyCourseAdminActions course={view.course as WithId<Course>} />}
+          </LazyEditBar>
+        </Suspense>
       )}
-    </section>
+    </EditSessionProvider>
   );
 }
 
-/* ───────────── Page ───────────── */
+function CourseBody({ slug, view, snapshot }: { slug: string; view: ReturnType<typeof useCourseView>; snapshot: ReturnType<typeof getCourse> }) {
+  const session = useEditSession();
+  const { user } = useAuth();
 
-export default function CoursePage({ loaderData }: Route.ComponentProps) {
-  const { course } = loaderData;
-  // Édition marketing : promesse, listes, FAQ et SEO modifiables sur la page (courseMarketing/{slug}).
+  const live = !view.loading && !!view.course;
+  const shown: Shown | null = useMemo(() => {
+    if (live) {
+      const c = view.course!;
+      const groups = (view.adminView ? view.allGroups : view.groups).map((g) => ({
+        id: g.id,
+        title: g.title,
+        lessons: g.lessons.map((l) => ({ id: l.id, title: l.title, type: l.type, durationSec: l.durationSec, freePreview: l.freePreview, published: l.published })),
+      }));
+      return { title: c.title, subtitle: c.subtitle ?? "", description: c.description ?? "", domain: c.domain, level: c.level, groups };
+    }
+    // Catalogue intégré : pendant le chargement, ou si Firestore est injoignable.
+    if (snapshot && (view.loading || view.error))
+      return { title: snapshot.title, subtitle: snapshot.subtitle, description: snapshot.promise, domain: snapshot.domain, level: snapshot.level, groups: catalogOutline(snapshot) };
+    return null;
+  }, [live, view.course, view.groups, view.allGroups, view.adminView, view.loading, view.error, snapshot]);
+
+  if (!shown) {
+    if (view.loading)
+      return (
+        <main className="flex min-h-[60vh] items-center justify-center">
+          <Spinner className="size-6 text-mute" />
+        </main>
+      );
+    return (
+      <main className="container-page flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
+        <h1 className="text-3xl font-extrabold tracking-tight">Formation introuvable</h1>
+        <Link to="/formations" className="text-accent hover:underline">
+          Voir toutes les formations
+        </Link>
+      </main>
+    );
+  }
+
+  const hasAccess = view.access.hasCourse(slug);
+  const lessons = shown.groups.flatMap((g) => g.lessons).filter((l) => l.published || view.adminView);
+  const totalSec = lessons.reduce((n, l) => n + l.durationSec, 0);
+  const canOpen = (l: { freePreview: boolean }) => hasAccess || l.freePreview;
+  const first = lessons.find((l) => canOpen(l) && l.published) ?? lessons.find((l) => canOpen(l));
+  const lessonHref = (id: string) => `/app/formations/${slug}/${id}`;
+  const tone = shown.domain ? DOMAIN_TONE[shown.domain] : DOMAIN_TONE.risques;
+  const save = (field: "title" | "subtitle" | "description") => (value: string) => session!.commit([{ target: "course", op: "merge", data: { [field]: value } }]);
+  let n = 0;
+
   return (
-    <MarketingEditable course={course} seo={{ title: course.metaTitle, description: course.metaDescription, path: `/formations/${course.slug}` }}>
-      <CourseView {...loaderData} />
-    </MarketingEditable>
-  );
-}
-
-function CourseView({ course: published, reviews, priceEur }: Route.ComponentProps["loaderData"]) {
-  const course = useMarketingCourse(published);
-  const editing = useMarketingEditing();
-  const prices = usePrices();
-  const shell = useMarketingShell();
-  const domain = getDomain(course.domain);
-  const stats = courseStats(course);
-  const previews = course.curriculum.flatMap((m) => m.lessons.filter((l) => l.freePreview));
-  const purchasable = isPurchasableCourse(course);
-  const compareAt = prices.compareAt(PRODUCT_IDS.course(course.slug));
-  const monthly = Math.min(prices.monthly, prices.yearly / 12);
-  const related = (shell?.courses ?? []).filter((c) => c.slug !== course.slug && c.domain === course.domain).slice(0, 3);
-  const articles = ARTICLES.filter((a) => a.courseSlugs.includes(course.slug)).slice(0, 3);
-
-  return (
-    <main className="pb-24 lg:pb-0">
-      {/* En-tête */}
-      <section className="relative isolate overflow-hidden bg-ink-950 text-white">
-        <DarkBackdrop />
-        <div className="container-page relative py-12 sm:py-16 lg:pb-20">
-          <Breadcrumbs items={crumbsFor(course)} dark />
-          <div className="mt-8 max-w-2xl lg:max-w-[calc(100%-26rem)]">
-            <div className="flex flex-wrap gap-2">
-              <Badge tone="gold">{domain.name}</Badge>
-              <Badge tone="dark" className="bg-white/10 ring-1 ring-white/15">
-                {LEVEL_LABELS[course.level]}
-              </Badge>
-              {previews.length > 0 && (
-                <Badge tone="brand">
-                  {previews.length} leçon{previews.length > 1 ? "s" : ""} en aperçu gratuit
-                </Badge>
-              )}
-            </div>
-            <h1 className="mt-5 font-display text-4xl font-semibold tracking-tight sm:text-5xl">{course.title}</h1>
-            <p className="mt-5 text-lg leading-relaxed text-ink-200">{course.subtitle}</p>
-            {course.ratingCount && course.ratingAvg ? (
-              <p className="mt-4">
-                <RatingInline avg={course.ratingAvg} count={course.ratingCount} dark />
-              </p>
-            ) : null}
-            <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-300">
-              {stats.videoMin > 0 && (
-                <li className="flex items-center gap-2">
-                  <Clock aria-hidden className="size-4 text-gold-400" />
-                  {formatMinutes(stats.videoMin)} de vidéo
-                </li>
-              )}
-              {course.curriculum.length > 0 && (
-                <li className="flex items-center gap-2">
-                  <CirclePlay aria-hidden className="size-4 text-gold-400" />
-                  {course.curriculum.length} modules · {stats.lessons} leçons
-                </li>
-              )}
-              {stats.quizzes > 0 && (
-                <li className="flex items-center gap-2">
-                  <ListChecks aria-hidden className="size-4 text-gold-400" />
-                  {stats.quizzes} quiz
-                </li>
-              )}
-              {course.updatedAt && (
-                <li className="flex items-center gap-2">
-                  <CalendarClock aria-hidden className="size-4 text-gold-400" />
-                  Mise à jour : <time dateTime={course.updatedAt}>{dateFr(course.updatedAt)}</time>
-                </li>
-              )}
-            </ul>
-            {course.competencies.length > 0 && (
-              <div className="mt-6">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-400">Compétences évaluées</p>
-                <ul className="mt-2 flex flex-wrap gap-2">
-                  {course.competencies.map((c) => (
-                    <li key={c} className="rounded-full bg-white/[0.06] px-3 py-1 text-xs font-medium text-ink-100 ring-1 ring-white/10">
-                      {c}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {course.status === "archived" && (
-              <p className="mt-6 rounded-xl bg-white/10 p-4 text-sm text-ink-100 ring-1 ring-white/15">
-                Cette formation n'est plus commercialisée. Les acheteurs conservent leur accès.
-              </p>
-            )}
-            {purchasable && (
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row lg:hidden">
-                <Link to={checkoutPath(PRODUCT_IDS.course(course.slug))} className={buttonClass("primary", "lg")}>
-                  Acheter · {eur(priceEur)}
+    <main className="pb-28">
+      <section className={cx("bg-gradient-to-b to-transparent", tone.glow)}>
+        <div className="container-page pt-12 pb-12 sm:pt-16">
+          <nav aria-label="Fil d'Ariane" className="text-sm text-mute">
+            <Link to="/formations" className="hover:text-fg">
+              Formations
+            </Link>
+            <span aria-hidden> / </span>
+            <span className="text-fg/80">{shown.title}</span>
+          </nav>
+          <p className="mt-8 flex flex-wrap items-center gap-2 text-xs font-semibold">
+            {shown.domain && <span className={cx("rounded-full px-2.5 py-1", tone.bg, tone.text)}>{domainName(shown.domain)}</span>}
+            <span className="rounded-full bg-white/5 px-2.5 py-1 text-mute">{LEVEL_LABEL[shown.level] ?? shown.level}</span>
+          </p>
+          <EditableText
+            as="h1"
+            className="mt-4 block max-w-4xl text-4xl leading-[1.05] font-extrabold tracking-tight text-fg sm:text-6xl"
+            value={shown.title}
+            label="Titre de la formation"
+            required
+            maxLength={140}
+            onSave={save("title")}
+          />
+          {(shown.subtitle || session) && (
+            <EditableText
+              as="p"
+              className="mt-5 block max-w-2xl text-lg text-mute"
+              value={shown.subtitle}
+              label="Sous-titre"
+              placeholder="Ajouter un sous-titre…"
+              maxLength={300}
+              onSave={save("subtitle")}
+            />
+          )}
+          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+            {first ? (
+              <Link to={lessonHref(first.id)} className="inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-3 font-semibold text-canvas hover:bg-accent-strong">
+                {hasAccess ? "Commencer" : "Regarder l'aperçu gratuit"}
+                <ArrowRight className="size-4" aria-hidden />
+              </Link>
+            ) : (
+              !user && (
+                <Link to="/inscription" className="inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-3 font-semibold text-canvas hover:bg-accent-strong">
+                  Créer un compte
+                  <ArrowRight className="size-4" aria-hidden />
                 </Link>
-                <Link to="/inscription" className={buttonClass("secondary", "lg", "bg-white/5 text-white ring-white/20 hover:bg-white/10")}>
-                  Essayer gratuitement
-                </Link>
-              </div>
+              )
             )}
+            <p className="text-sm text-mute">
+              {lessons.length} leçons{totalSec > 0 && ` · ${formatTotal(totalSec)}`}
+            </p>
           </div>
         </div>
       </section>
 
-      <div className="container-page grid gap-12 py-14 lg:grid-cols-[1fr_22rem] lg:gap-16 lg:py-16">
-        <div className="min-w-0 space-y-16">
-          {/* Ce que vous allez apprendre */}
-          {(course.outcomes.length > 0 || editing) && (
-            <section aria-labelledby="objectifs-titre" className="rounded-2xl p-6 ring-1 ring-ink-200 sm:p-8">
-              <h2 id="objectifs-titre" className="font-display text-2xl font-semibold text-ink-950">
-                Ce que vous allez apprendre
-              </h2>
-              <EditableBlock field="outcomes" label="Ce que vous allez apprendre">
-                <ul className="mt-6 grid gap-x-8 gap-y-4 sm:grid-cols-2">
-                  {course.outcomes.map((o) => (
-                    <li key={o} className="flex gap-3 text-ink-800">
-                      <Check aria-hidden className="mt-0.5 size-5 shrink-0 text-brand-600" />
-                      {o}
-                    </li>
-                  ))}
-                </ul>
-              </EditableBlock>
-            </section>
-          )}
-
-          {/* Programme */}
-          {course.curriculum.length > 0 && (
-            <section aria-labelledby="programme-titre">
-              <h2 id="programme-titre" className="font-display text-2xl font-semibold text-ink-950 sm:text-3xl">
-                Programme détaillé
-              </h2>
-              <p className="mt-2 text-ink-600">
-                {course.curriculum.length} modules · {stats.lessons} leçons · {formatMinutes(stats.totalMin)} au total
-              </p>
-              <Curriculum course={course} openFirst={1} className="mt-6" />
-              {previews.length > 0 && (
-                <div className="mt-6 flex flex-col gap-4 rounded-2xl bg-brand-50 p-5 ring-1 ring-brand-100 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <p className="font-semibold text-brand-900">Testez avant d'acheter</p>
-                    <p className="mt-1 text-sm text-brand-800">
-                      {previews.map((l) => `« ${l.title} »`).join(", ")} {previews.length > 1 ? "sont accessibles" : "est accessible"} gratuitement
-                      avec un simple compte.
-                    </p>
-                  </div>
-                  <Link to="/inscription" className={buttonClass("primary", "md", "shrink-0")}>
-                    Essayer gratuitement
-                  </Link>
-                </div>
-              )}
-            </section>
-          )}
-
-          {/* Prérequis + public */}
-          <section aria-label="Prérequis et public" className="grid gap-6 md:grid-cols-2">
-            {(course.prerequisites.length > 0 || editing) && (
-              <div className="rounded-2xl p-6 ring-1 ring-ink-100">
-                <Target aria-hidden className="size-6 text-gold-600" />
-                <h2 className="mt-4 text-lg font-semibold text-ink-950">Prérequis</h2>
-                <EditableBlock field="prerequisites" label="Prérequis">
-                  <ul className="mt-3 space-y-2.5 text-ink-700">
-                    {course.prerequisites.map((p) => (
-                      <li key={p} className="flex gap-2.5">
-                        <span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-gold-500" />
-                        {p}
-                      </li>
-                    ))}
-                  </ul>
-                </EditableBlock>
-              </div>
-            )}
-            {(course.audience.length > 0 || editing) && (
-              <div className="rounded-2xl p-6 ring-1 ring-ink-100">
-                <UserRound aria-hidden className="size-6 text-brand-600" />
-                <h2 className="mt-4 text-lg font-semibold text-ink-950">À qui s'adresse cette formation ?</h2>
-                <EditableBlock field="audience" label="À qui s'adresse cette formation ?">
-                  <ul className="mt-3 space-y-2.5 text-ink-700">
-                    {course.audience.map((a) => (
-                      <li key={a} className="flex gap-2.5">
-                        <span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-brand-500" />
-                        {a}
-                      </li>
-                    ))}
-                  </ul>
-                </EditableBlock>
-              </div>
-            )}
-          </section>
-
-          {/* Description */}
-          {(course.promise || editing) && (
-            <section aria-labelledby="description-titre">
-              <h2 id="description-titre" className="font-display text-2xl font-semibold text-ink-950">
-                Description
-              </h2>
-              <p className="mt-4 text-lg leading-relaxed text-ink-800">
-                <CourseText field="promise" />
-              </p>
-              <p className="mt-4 leading-relaxed text-ink-700">
-                Cette formation fait partie du pôle{" "}
-                <Link to={domain.path} className="font-semibold text-brand-700 hover:underline">
-                  {domain.name}
-                </Link>
-                . Les échéances réglementaires citées sont datées et vérifiées à chaque mise à jour.
-              </p>
-            </section>
-          )}
-
-          <Reviews course={course} reviews={reviews} />
-
-          {/* FAQ */}
-          {(course.faq.length > 0 || editing) && (
-            <section aria-labelledby="faq-titre">
-              <h2 id="faq-titre" className="font-display text-2xl font-semibold text-ink-950 sm:text-3xl">
-                Questions sur cette formation
-              </h2>
-              <EditableBlock field="faq" label="Questions sur cette formation">
-                <FaqList items={course.faq} className="mt-6" />
-              </EditableBlock>
-              <p className="mt-4 text-sm text-ink-600">
-                D'autres questions ? Consultez la{" "}
-                <Link to="/faq" className="font-semibold text-brand-700 hover:underline">
-                  FAQ complète
-                </Link>
-                .
-              </p>
-            </section>
-          )}
-
-          {/* Articles liés */}
-          {articles.length > 0 && (
-            <section aria-labelledby="articles-titre">
-              <h2 id="articles-titre" className="font-display text-2xl font-semibold text-ink-950">
-                Pour approfondir
-              </h2>
-              <ul className="mt-5 grid gap-3">
-                {articles.map((a) => (
-                  <li key={a.slug}>
-                    <Link
-                      to={`/ressources/${a.slug}`}
-                      className="group flex items-center gap-3 rounded-xl p-4 ring-1 ring-ink-100 transition hover:bg-ink-50 hover:ring-ink-200"
-                    >
-                      <BookOpenText aria-hidden className="size-5 shrink-0 text-brand-600" />
-                      <span className="flex-1 font-semibold text-ink-900">{a.title}</span>
-                      <ArrowRight aria-hidden className="size-4 text-ink-400 transition group-hover:translate-x-0.5" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </div>
-
-        {/* Carte d'achat collante (desktop) */}
-        <aside aria-label="Tarif de la formation" className="hidden lg:block">
-          <div className="sticky top-24 -mt-56">
-            {purchasable ? <BuyBox course={course} price={priceEur} compareAt={compareAt} monthly={monthly} /> : <ArchivedBox course={course} />}
-          </div>
-        </aside>
-      </div>
-
-      <InstructorSection />
-      <RiskReversal />
-
-      {related.length > 0 && (
-        <section aria-labelledby="complementaires-titre" className="bg-ink-50 py-16 sm:py-20">
-          <div className="container-page">
-            <SectionHeading id="complementaires-titre" eyebrow={`Pôle ${domain.name}`} title="Formations complémentaires" />
-            <ul className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {related.map((c) => (
-                <li key={c.slug} className="flex [&>article]:w-full">
-                  <CourseCard course={c} price={prices.course(c.slug)} />
-                </li>
-              ))}
-            </ul>
-          </div>
+      <div className="container-page grid gap-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        <section aria-label="Description">
+          <EditableMarkdown value={shown.description} label="Description de la formation" placeholder="Décrivez la formation en quelques lignes…" onSave={save("description")}>
+            {shown.description.trim() ? <Markdown className="prose-dark text-base">{shown.description}</Markdown> : undefined}
+          </EditableMarkdown>
         </section>
-      )}
 
-      {/* Barre d'achat (mobile) */}
-      {purchasable && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ink-200 bg-white/95 backdrop-blur lg:hidden">
-          <div className="container-page flex items-center justify-between gap-4 py-3">
-            <div className="min-w-0">
-              <p className="truncate text-xs text-ink-500">{course.title}</p>
-              <p className="font-display text-xl font-semibold text-ink-950">{eur(priceEur)}</p>
+        <section aria-labelledby="programme">
+          <h2 id="programme" className="mb-5 text-sm font-semibold tracking-wide text-mute uppercase">
+            Programme
+          </h2>
+          {session ? (
+            <div className="light-sheet rounded-2xl p-4">
+              <Suspense fallback={<Spinner />}>
+                <LazyCurriculumBoard courseId={slug} modules={view.modules} lessons={view.lessons} />
+              </Suspense>
             </div>
-            <Link to={checkoutPath(PRODUCT_IDS.course(course.slug))} className={buttonClass("primary", "md", "shrink-0")}>
-              <CreditCard aria-hidden className="size-4" />
-              Acheter
-            </Link>
-          </div>
-        </div>
-      )}
+          ) : lessons.length === 0 ? (
+            <p className="text-mute">Les leçons arrivent bientôt.</p>
+          ) : (
+            <div className="space-y-8">
+              {shown.groups.map((g) => {
+                const items = g.lessons.filter((l) => l.published || view.adminView);
+                if (!items.length) return null;
+                return (
+                  <div key={g.id}>
+                    <h3 className="mb-2 font-semibold text-fg">{g.title}</h3>
+                    <ol className="divide-y divide-line/70 overflow-hidden rounded-xl ring-1 ring-line">
+                      {items.map((l) => {
+                        n++;
+                        const open = canOpen(l);
+                        const row = (
+                          <>
+                            <span className="w-7 shrink-0 font-mono text-xs text-mute">{String(n).padStart(2, "0")}</span>
+                            <LessonTypeIcon type={l.type} className="size-4 shrink-0 text-mute" />
+                            <span className={cx("min-w-0 flex-1 truncate", open ? "text-fg" : "text-mute")}>{l.title}</span>
+                            {!l.published && <span className="rounded bg-accent/15 px-1.5 py-0.5 text-[11px] font-semibold text-accent">Non publiée</span>}
+                            {l.freePreview && !hasAccess && <span className="rounded bg-emerald-400/10 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-300">Gratuit</span>}
+                            {l.durationSec > 0 && <span className="shrink-0 text-xs text-mute tabular-nums">{Math.max(1, Math.round(l.durationSec / 60))} min</span>}
+                            {!open && <Lock className="size-3.5 shrink-0 text-mute" aria-label="Réservée" />}
+                          </>
+                        );
+                        return (
+                          <li key={l.id}>
+                            {open ? (
+                              <Link to={lessonHref(l.id)} className="flex items-center gap-3 bg-panel px-4 py-3 text-sm transition hover:bg-panel-2">
+                                {row}
+                              </Link>
+                            ) : (
+                              <div className="flex items-center gap-3 bg-panel px-4 py-3 text-sm">{row}</div>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
     </main>
   );
 }

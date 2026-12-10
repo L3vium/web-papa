@@ -44,6 +44,8 @@ import { ProtectedVideoPlayer } from "~/components/player/ProtectedVideoPlayer";
 import { PlayerStore, usePlayer } from "~/components/player/store";
 import { Alert, Badge, Button, ButtonLink, cx, EmptyState, formatDuration, Spinner } from "~/components/ui";
 import { errorMessage } from "~/lib/api";
+import { DIRECT_EDITS } from "~/lib/edit-config";
+import { youtubeEmbedUrl } from "~/lib/youtube";
 import { useAuth } from "~/lib/auth";
 import { useDocument, type WithId } from "~/lib/firestore-hooks";
 import { privateMeta } from "~/lib/seo";
@@ -181,7 +183,7 @@ function LessonView({ courseId, lessonId, view }: { courseId: string; lessonId: 
   }, [editing, openParam, setSearchParams]);
 
   useEffect(() => {
-    setTab(lesson?.type === "video" ? "transcript" : lesson?.type === "slides" ? "slides" : "resources");
+    setTab(lesson?.type === "video" && !DIRECT_EDITS ? "transcript" : lesson?.type === "slides" ? "slides" : "resources");
   }, [lessonId, lesson?.type]);
 
   // Mémorise la dernière leçon ouverte (carte « Continuer » du tableau de bord).
@@ -255,7 +257,7 @@ function LessonView({ courseId, lessonId, view }: { courseId: string; lessonId: 
       <PageNotFound
         title="Leçon introuvable"
         description="Cette leçon n'existe pas ou n'est plus disponible."
-        action={<ButtonLink to={outline.course ? `/app/formations/${courseId}` : "/app"}>Retour</ButtonLink>}
+        action={<ButtonLink to={outline.course ? `/formations/${courseId}` : "/app"}>Retour</ButtonLink>}
       />
     );
   if (outline.error) return <PageError />;
@@ -282,7 +284,7 @@ function LessonView({ courseId, lessonId, view }: { courseId: string; lessonId: 
 
   const tabs: PanelTab[] = !canView
     ? ["questions"]
-    : [...(isVideo ? (["transcript"] as const) : []), ...(wantsDeck ? (["slides"] as const) : []), "resources", "questions"];
+    : [...(isVideo && !DIRECT_EDITS ? (["transcript"] as const) : []), ...(wantsDeck ? (["slides"] as const) : []), "resources", "questions"];
 
   /* ── Scène ── */
   let stage: ReactNode;
@@ -291,7 +293,7 @@ function LessonView({ courseId, lessonId, view }: { courseId: string; lessonId: 
       <EmptyState
         title="Leçon verrouillée"
         description="Cette formation se suit dans l'ordre : terminez le module précédent pour débloquer celui-ci."
-        action={<ButtonLink to={`/app/formations/${courseId}`}>Voir le programme</ButtonLink>}
+        action={<ButtonLink to={`/formations/${courseId}`}>Voir le programme</ButtonLink>}
       />
     );
   } else if (waitingSequence) {
@@ -308,6 +310,31 @@ function LessonView({ courseId, lessonId, view }: { courseId: string; lessonId: 
           <p className="mt-2 font-medium">Cette leçon fait partie de la formation complète.</p>
         </div>
         <PurchaseCta courseId={courseId} courseTitle={course.title} />
+      </div>
+    );
+  } else if (isVideo && DIRECT_EDITS) {
+    // Forfait gratuit : vidéo YouTube (non répertoriée) rangée dans le contenu protégé de la leçon.
+    const yt = contentData?.youtubeId;
+    stage = content.loading ? (
+      <div className="flex aspect-video items-center justify-center rounded-xl bg-black">
+        <Spinner className="size-8 text-white" />
+      </div>
+    ) : yt ? (
+      <div className="aspect-video overflow-hidden rounded-xl bg-black">
+        <iframe
+          key={`${courseId}/${lessonId}`}
+          src={youtubeEmbedUrl(yt, linkStart ?? 0)}
+          title={lesson.title}
+          className="size-full"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+          allowFullScreen
+          referrerPolicy="strict-origin-when-cross-origin"
+        />
+      </div>
+    ) : (
+      <div className="flex aspect-video flex-col items-center justify-center rounded-xl bg-black text-center text-mute">
+        <p className="font-medium text-white">Vidéo bientôt disponible</p>
+        {session && <p className="mt-1 text-sm">Ajoutez le lien YouTube dans les réglages de la leçon.</p>}
       </div>
     );
   } else if (isVideo) {
@@ -340,7 +367,7 @@ function LessonView({ courseId, lessonId, view }: { courseId: string; lessonId: 
             endState === "countdown" && next ? (
               <NextLessonCountdown href={lessonHref(next.id)} title={next.title} onCancel={() => setEndState(null)} onReplay={() => store.seek(0, { play: true })} />
             ) : endState === "finished" ? (
-              <CourseFinished courseHref={`/app/formations/${courseId}`} onClose={() => setEndState(null)} />
+              <CourseFinished courseHref={`/formations/${courseId}`} onClose={() => setEndState(null)} />
             ) : undefined
           }
         />
@@ -417,7 +444,7 @@ function LessonView({ courseId, lessonId, view }: { courseId: string; lessonId: 
       {/* Barre de formation */}
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <nav aria-label="Fil d'Ariane" className="min-w-0 flex-1 text-sm">
-          <Link to={`/app/formations/${courseId}`} className="inline-flex max-w-full items-center gap-1 font-medium text-ink-600 hover:text-ink-900">
+          <Link to={`/formations/${courseId}`} className="inline-flex max-w-full items-center gap-1 font-medium text-ink-600 hover:text-ink-900">
             <ChevronLeft className="size-4 shrink-0" aria-hidden />
             <span className="truncate">{course.title}</span>
           </Link>

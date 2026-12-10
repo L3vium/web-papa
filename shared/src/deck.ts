@@ -63,7 +63,7 @@ export const textElement = z.object({
 export const imageElement = z.object({
   ...base,
   kind: z.literal("image"),
-  /** Chemin Storage (deck-assets/…) ou URL https. */
+  /** Chemin Storage (deck-assets/…), image Firestore (fs:courses/…/assets/…) ou URL https. */
   src: z.string().min(1).max(1024),
   alt: z.string().max(300).default(""),
   fit: z.enum(["contain", "cover"]).default("contain"),

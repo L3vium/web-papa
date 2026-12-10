@@ -6,11 +6,13 @@ import { collection, query, where } from "firebase/firestore";
 import { Settings2 } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { draftTargets } from "@shared/drafts";
-import { LESSON_LAYOUTS, LESSON_TYPES, paths, type Lesson, type LessonLayout, type LessonType, type Quiz, type Video } from "@shared/models";
+import { LESSON_LAYOUTS, LESSON_TYPES, paths, type Lesson, type LessonContent, type LessonLayout, type LessonType, type Quiz, type Video } from "@shared/models";
 import { LESSON_LAYOUT_LABELS, LESSON_TYPE_LABELS } from "~/components/admin/course/labels";
 import { Toggle, useToast } from "~/components/admin/ui";
 import { Button, cx, Input, Select } from "~/components/ui";
+import { DIRECT_EDITS } from "~/lib/edit-config";
 import { db } from "~/lib/firebase";
+import { parseYoutubeId } from "~/lib/youtube";
 import { useQuery, type WithId } from "~/lib/firestore-hooks";
 import { useRequiredEditSession } from "../session";
 import { lessonOp, Popover } from "../ui";
@@ -60,6 +62,9 @@ function LessonSettingsForm({ lesson, onDone }: { lesson: WithId<Lesson>; onDone
   const [timer, setTimer] = useState("");
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [saving, setSaving] = useState(false);
+  // Forfait gratuit : la vidéo est un lien YouTube, rangé dans courses/{c}/content/{l} (lisible par les ayants droit).
+  const [youtube, setYoutube] = useState("");
+  const [savedYoutube, setSavedYoutube] = useState<string | null>(null);
   const hasQuiz = type === "quiz" || (type === "video" && exercise);
 
   const read = session.read; // stable : ne relit pas quand d'autres brouillons changent
@@ -70,28 +75,39 @@ function LessonSettingsForm({ lesson, onDone }: { lesson: WithId<Lesson>; onDone
       setQuiz(q);
       setTimer(minutes(q?.timeLimitSec));
     });
+    if (DIRECT_EDITS)
+      read<LessonContent>(draftTargets.content(lesson.id)).then((c) => {
+        if (!alive) return;
+        setSavedYoutube(c?.youtubeId ?? "");
+        setYoutube(c?.youtubeId ? `https://youtu.be/${c.youtubeId}` : "");
+      });
     return () => {
       alive = false;
     };
   }, [read, lesson.id]);
 
-  const videos = useQuery<Video>(() => (type === "video" ? query(collection(db(), paths.videos()), where("status", "==", "ready")) : null), [type]);
+  const videos = useQuery<Video>(() => (type === "video" && !DIRECT_EDITS ? query(collection(db(), paths.videos()), where("status", "==", "ready")) : null), [type]);
   const sorted = useMemo(() => [...videos.data].sort((a, b) => a.title.localeCompare(b.title, "fr")), [videos.data]);
 
   const save = async () => {
-    if (type === "video" && published && !videoId) return toast.error("Une leçon vidéo publiée doit être associée à une vidéo prête.");
+    const youtubeId = youtube.trim() ? parseYoutubeId(youtube) : "";
+    if (DIRECT_EDITS && youtubeId === null) return toast.error("Lien YouTube non reconnu : collez l'adresse de la vidéo (youtube.com/watch?v=… ou youtu.be/…).");
+    if (DIRECT_EDITS && type === "video" && published && !youtubeId) return toast.error("Une leçon vidéo publiée doit avoir un lien YouTube.");
+    if (!DIRECT_EDITS && type === "video" && published && !videoId) return toast.error("Une leçon vidéo publiée doit être associée à une vidéo prête.");
     const video = videos.data.find((v) => v.id === videoId);
     const patch: Partial<Lesson> = {
       type,
       freePreview,
       published,
-      durationSec: type === "video" && video?.durationSec ? Math.round(video.durationSec) : (toSec(duration) ?? 0),
+      durationSec: type === "video" && !DIRECT_EDITS && video?.durationSec ? Math.round(video.durationSec) : (toSec(duration) ?? 0),
       videoId: type === "video" ? videoId || undefined : undefined,
       layout: type === "video" ? layout : undefined,
       hasExercise: type === "video" ? exercise : undefined,
       cues: type === "video" ? lesson.cues : undefined,
     };
     const ops = [lessonOp(lesson, patch)];
+    if (DIRECT_EDITS && savedYoutube !== null && (youtubeId ?? "") !== savedYoutube)
+      ops.push({ target: draftTargets.content(lesson.id), op: "merge", data: { youtubeId: youtubeId || "" } });
     const limit = toSec(timer);
     if (hasQuiz && (quiz?.timeLimitSec ?? null) !== limit && (quiz || limit)) {
       const next: Quiz = { questions: quiz?.questions ?? [], passPercent: quiz?.passPercent ?? 70, ...(quiz ?? {}), timeLimitSec: limit };
@@ -124,6 +140,19 @@ function LessonSettingsForm({ lesson, onDone }: { lesson: WithId<Lesson>; onDone
       </label>
       {type === "video" ? (
         <>
+          {DIRECT_EDITS ? (
+            <>
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium text-ink-600">Lien YouTube</span>
+                <Input value={youtube} onChange={(e) => setYoutube(e.target.value)} placeholder="https://youtu.be/…" />
+                <span className="mt-1 block text-xs text-ink-500">Mettez la vidéo en « non répertoriée » sur YouTube, puis collez son lien.</span>
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium text-ink-600">Durée (minutes)</span>
+                <Input inputMode="decimal" value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="ex. 8" />
+              </label>
+            </>
+          ) : (
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-ink-600">Vidéo</span>
             <Select value={videoId} onChange={(e) => setVideoId(e.target.value)}>
@@ -136,6 +165,7 @@ function LessonSettingsForm({ lesson, onDone }: { lesson: WithId<Lesson>; onDone
               ))}
             </Select>
           </label>
+          )}
           <fieldset>
             <legend className="mb-1 text-xs font-medium text-ink-600">Mise en page</legend>
             <div className="grid gap-1">

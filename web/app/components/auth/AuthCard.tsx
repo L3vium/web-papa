@@ -1,17 +1,19 @@
 import type { ReactNode } from "react";
 
-/** Carte centrée des pages d'authentification (rendue dans le layout marketing). */
+/** Connexion Google proposée seulement si le fournisseur est activé dans Firebase Auth (VITE_GOOGLE_SIGNIN). */
+export const GOOGLE_SIGNIN = import.meta.env.VITE_GOOGLE_SIGNIN !== "false";
+
+/** Carte centrée des pages d'authentification (rendue dans le layout marketing) : feuille claire sur le site sombre. */
 export function AuthCard({ title, subtitle, children, footer }: { title: string; subtitle?: ReactNode; children: ReactNode; footer?: ReactNode }) {
   return (
-    <main className="relative isolate flex min-h-[calc(100vh-10rem)] items-center justify-center px-4 py-12 sm:py-20">
-      <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-b from-ink-50 via-white to-white" />
+    <main className="flex min-h-[calc(100vh-10rem)] items-center justify-center px-4 py-12 sm:py-20">
       <div className="w-full max-w-md">
-        <div className="rounded-2xl bg-white p-6 shadow-xl shadow-ink-900/5 ring-1 ring-ink-100 sm:p-8">
-          <h1 className="font-display text-2xl font-semibold text-ink-900 sm:text-3xl">{title}</h1>
+        <div className="light-sheet rounded-2xl bg-white p-6 shadow-2xl sm:p-8">
+          <h1 className="text-2xl font-extrabold tracking-tight text-ink-950 sm:text-3xl">{title}</h1>
           {subtitle && <div className="mt-2 text-sm text-ink-600">{subtitle}</div>}
           <div className="mt-6">{children}</div>
+          {footer && <div className="mt-6 border-t border-ink-100 pt-5 text-center text-sm text-ink-600">{footer}</div>}
         </div>
-        {footer && <div className="mt-6 text-center text-sm text-ink-600">{footer}</div>}
       </div>
     </main>
   );

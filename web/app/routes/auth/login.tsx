@@ -1,7 +1,7 @@
 import type { MultiFactorInfo, MultiFactorResolver } from "firebase/auth";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { AuthCard, OrDivider } from "~/components/auth/AuthCard";
+import { AuthCard, GOOGLE_SIGNIN, OrDivider } from "~/components/auth/AuthCard";
 import { GoogleButton } from "~/components/auth/GoogleButton";
 import { PasswordInput } from "~/components/auth/PasswordInput";
 import { TotpCodeInput } from "~/components/auth/TotpCodeInput";
@@ -181,8 +181,12 @@ export default function Login() {
         </Alert>
       )}
 
-      <GoogleButton onClick={() => run("google", signInWithGoogle)} loading={busy === "google"} disabled={busy !== null} />
-      <OrDivider />
+      {GOOGLE_SIGNIN && (
+        <>
+          <GoogleButton onClick={() => run("google", signInWithGoogle)} loading={busy === "google"} disabled={busy !== null} />
+          <OrDivider />
+        </>
+      )}
 
       <form onSubmit={onSubmit} className="space-y-5" noValidate>
         <Field label="Adresse email" htmlFor="email">

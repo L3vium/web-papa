@@ -64,7 +64,7 @@ function AdminShell() {
   }, [open]);
 
   return (
-    <div className="min-h-dvh bg-ink-50">
+    <div className="light-sheet min-h-dvh">
       {/* Barre mobile */}
       <div className="sticky top-0 z-30 flex items-center justify-between border-b border-ink-100 bg-white px-4 py-3 lg:hidden">
         <button type="button" onClick={() => setOpen(true)} className="rounded-md p-1.5 text-ink-700 hover:bg-ink-100" aria-label="Ouvrir le menu" aria-expanded={open}>

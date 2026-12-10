@@ -13,7 +13,12 @@
 - **Forfait gratuit Spark, et il doit le rester : le site ne doit rien coûter.** Ne jamais proposer de dépendance payante ni Blaze sans que l'utilisateur le demande.
 - En conséquence, la production est un **site statique** : `npm run build:static` pré-rend les pages publiques et génère `firebase.spark.json` ; le CI déploie `--only hosting,firestore`. Pas de Cloud Functions ni de Storage, donc pas de paiement, de vidéos protégées, de correction serveur des exercices, de MCP ni de MFA (Identity Platform).
 - Le mode SSR (`npm run build`, fonction `ssr`) reste dans le code pour un éventuel passage en Blaze.
-- Compte administrateur : `baptiste.vuliem@outlook.com` (claim `admin`).
+- Compte administrateur : `baptiste.vuliem@outlook.com` (claims `admin` et `mfaExempt` : pas de MFA possible sur Spark). Mot de passe défini par l'utilisateur via « Mot de passe oublié ».
+
+## Design et administration
+- Site sombre et épuré « façon Fireship » : peu de texte, peu de pages (accueil, /formations, /formations/:slug, connexion, pages légales). Ne pas réintroduire de pages marketing verbeuses.
+- Pas de tableau de bord admin pour le contenu : l'admin édite directement sur les pages publiques via la barre flottante (« Mode édition », « Voir comme apprenant / visiteur »). Écritures directes dans Firestore (`VITE_EDIT_DIRECT=true`).
+- Vidéos : liens YouTube (champ `youtubeId` du contenu de la leçon). Images des supports : stockées dans Firestore (`decks/{l}/assets`), pas dans Storage.
 
 ## Leçons
 Voir [tasks/lessons.md](tasks/lessons.md).

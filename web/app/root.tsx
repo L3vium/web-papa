@@ -5,11 +5,9 @@ import { orgJsonLd } from "./lib/seo";
 import "./app.css";
 // Phase 8 — SEO (Core Web Vitals) : préchargement des polices variables latines utilisées au-dessus de la ligne de flottaison.
 import interLatin from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
-import frauncesLatin from "@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2?url";
 
 export const links: Route.LinksFunction = () => [
   { rel: "preload", href: interLatin, as: "font", type: "font/woff2", crossOrigin: "anonymous" },
-  { rel: "preload", href: frauncesLatin, as: "font", type: "font/woff2", crossOrigin: "anonymous" },
   { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
   { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
   { rel: "manifest", href: "/site.webmanifest" },
@@ -21,7 +19,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#0d1e31" />
+        <meta name="theme-color" content="#0a0b0e" />
+        <meta name="color-scheme" content="dark" />
         <meta name="format-detection" content="telephone=no" />
         <Meta />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd()) }} />
@@ -60,9 +59,9 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   }
   return (
     <main className="container-page flex min-h-[60vh] flex-col items-center justify-center gap-4 py-24 text-center">
-      <h1 className="font-display text-4xl font-semibold">{title}</h1>
-      <p className="text-ink-600">{details}</p>
-      <Link to="/" className="rounded-lg bg-ink-900 px-5 py-2.5 font-medium text-white hover:bg-ink-800">
+      <h1 className="text-4xl font-extrabold tracking-tight">{title}</h1>
+      <p className="text-mute">{details}</p>
+      <Link to="/" className="rounded-lg bg-accent px-5 py-2.5 font-semibold text-canvas hover:bg-accent-strong">
         Retour à l'accueil
       </Link>
     </main>

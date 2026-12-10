@@ -1,14 +1,24 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
-@import "@fontsource-variable/fraunces";
 
 /*
- * Design tokens — palette « confiance financière » : bleu nuit (ink), vert émeraude (brand), or (gold).
- * Utiliser ces tokens plutôt que des couleurs en dur : bg-ink-900, text-brand-600, ring-gold-400…
+ * Design tokens.
+ *  - Site (thème sombre, épuré) : canvas (fond), panel / panel-2 (surfaces), line (bordures), fg (texte),
+ *    mute (texte secondaire), accent (ambre, actions principales). Ex. bg-canvas text-fg ring-line.
+ *  - Back-office et anciens écrans (thème clair) : ink (bleu nuit), brand (émeraude), gold.
  */
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
+  --font-display: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-canvas: #0a0b0e;
+  --color-panel: #111318;
+  --color-panel-2: #181b22;
+  --color-line: #252a33;
+  --color-fg: #eceef2;
+  --color-mute: #9198a5;
+  --color-accent: #f5b544;
+  --color-accent-strong: #ffc85e;
 
   --color-ink-50: #f4f7fa;
   --color-ink-100: #e6edf4;
@@ -45,10 +55,13 @@
     scroll-behavior: smooth;
   }
   body {
-    @apply bg-white font-sans text-ink-900 antialiased;
+    @apply bg-canvas font-sans text-fg antialiased;
   }
   h1, h2, h3 {
     @apply text-balance;
+  }
+  ::selection {
+    @apply bg-accent text-canvas;
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-brand-500;
@@ -56,9 +69,52 @@
 }
 
 @layer components {
+  /* Contenu : large, marges réduites. L'en-tête utilise .container-wide (quasi pleine largeur). */
   .container-page {
-    @apply mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8;
+    @apply mx-auto w-full max-w-7xl px-5 sm:px-8;
   }
+  .container-wide {
+    @apply mx-auto w-full max-w-[1600px] px-5 sm:px-8 lg:px-10;
+  }
+  /* Feuille claire : anciens écrans (compte, back-office, forum) posés sur le site sombre. */
+  .light-sheet {
+    @apply bg-ink-50 text-ink-900;
+    color-scheme: light;
+  }
+  /*
+   * Lecteur de leçon : composants écrits pour fond clair, passés en sombre en inversant l'échelle « ink »
+   * (le contraste est conservé : texte ink-900 → clair, fond ink-50 → sombre) et en assombrissant bg-white.
+   */
+  .ink-dark {
+    --color-ink-50: #14171d;
+    --color-ink-100: #1c2028;
+    --color-ink-200: #2a303b;
+    --color-ink-300: #3d4553;
+    --color-ink-400: #6b7383;
+    --color-ink-500: #8a92a2;
+    --color-ink-600: #a3aab7;
+    --color-ink-700: #c2c8d2;
+    --color-ink-800: #d9dde4;
+    --color-ink-900: #eceef2;
+    --color-ink-950: #f6f7f9;
+    color-scheme: dark;
+  }
+  /* Texte long sur fond sombre (description de formation, pages légales). */
+  .prose-dark {
+    @apply max-w-none leading-relaxed text-mute;
+  }
+  .prose-dark :where(h2) { @apply mt-10 mb-3 text-xl font-bold tracking-tight text-fg; }
+  .prose-dark :where(h3) { @apply mt-6 mb-2 font-semibold text-fg; }
+  .prose-dark :where(p) { @apply my-3; }
+  .prose-dark :where(ul) { @apply my-3 list-disc pl-6; }
+  .prose-dark :where(ol) { @apply my-3 list-decimal pl-6; }
+  .prose-dark :where(li) { @apply my-1; }
+  .prose-dark :where(strong) { @apply font-semibold text-fg; }
+  .prose-dark :where(a) { @apply text-accent underline underline-offset-2; }
+  .prose-dark :where(code) { @apply rounded bg-panel-2 px-1 py-0.5 text-sm text-fg; }
+  .prose-dark :where(table) { @apply my-4 w-full border-collapse text-sm; }
+  .prose-dark :where(th, td) { @apply border border-line px-3 py-2 text-left; }
+  .prose-dark :where(th) { @apply text-fg; }
   .prose-content {
     @apply max-w-none leading-relaxed text-ink-800;
   }
@@ -127,4 +183,31 @@
 @keyframes deck-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @media (prefers-reduced-motion: reduce) {
   .deck-anim-slide-down, .deck-anim-slide-right, .deck-anim-pop, .deck-anim-blur, .deck-anim-wipe { animation: none !important; }
+}
+
+/*
+ * Hors couche (priorité sur les utilitaires) : dans le lecteur sombre, bg-white devient un panneau sombre.
+ * Les zones volontairement sombres (scène vidéo, prompteur, dialogues avec voile bg-ink-950) retrouvent l'échelle
+ * d'origine, donc leur rendu d'avant.
+ */
+.ink-dark .bg-white {
+  background-color: var(--color-panel);
+}
+.ink-dark :is([class*="bg-ink-900"], [class*="bg-ink-950"]) {
+  --color-ink-50: #f4f7fa;
+  --color-ink-100: #e6edf4;
+  --color-ink-200: #c9d6e3;
+  --color-ink-300: #9fb4c9;
+  --color-ink-400: #6f8ba6;
+  --color-ink-500: #4b6a88;
+  --color-ink-600: #36536f;
+  --color-ink-700: #263f58;
+  --color-ink-800: #172c42;
+  --color-ink-900: #0d1e31;
+  --color-ink-950: #07121f;
+  color-scheme: light;
+}
+.ink-dark :is([class*="bg-ink-900"], [class*="bg-ink-950"]) .bg-white,
+.ink-dark .bg-white:is([class*="bg-ink-900"], [class*="bg-ink-950"]) {
+  background-color: #fff;
 }

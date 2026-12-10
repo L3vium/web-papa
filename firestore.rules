@@ -62,7 +62,9 @@ service cloud.firestore {
       }
 
       allow read: if readableStatus(resource.data.get('status', 'draft')) || isAdmin();
-      allow write: if isAdmin()
+      // Suppression : admin, depuis la page de la formation (le client efface d'abord les sous-collections).
+      allow delete: if isAdmin();
+      allow create, update: if isAdmin()
         && request.resource.data.slug == courseId
         && request.resource.data.title is string
         && request.resource.data.title.size() <= 140
@@ -74,7 +76,8 @@ service cloud.firestore {
       }
       match /lessons/{lessonId} {
         allow read: if (resource.data.published == true && courseReadable()) || isAdmin();
-        allow write: if isAdmin()
+        allow delete: if isAdmin();
+        allow create, update: if isAdmin()
           && request.resource.data.type in ['video', 'slides', 'quiz', 'text']
           && request.resource.data.freePreview is bool
           && request.resource.data.published is bool
@@ -103,9 +106,22 @@ service cloud.firestore {
         allow read: if canReadLesson(lessonId);
         allow write: if isAdmin();
 
+        // Images des supports stockées dans Firestore (forfait gratuit, sans Cloud Storage) : data URL ≤ 900 Ko.
+        match /assets/{assetId} {
+          allow read: if canReadLesson(lessonId);
+          allow delete: if isAdmin();
+          allow create, update: if isAdmin()
+            && request.resource.data.keys().hasOnly(['data', 'type', 'createdAt'])
+            && request.resource.data.data is string
+            && request.resource.data.data.size() <= 900000
+            && request.resource.data.data.matches('^data:image/(webp|png|jpeg);base64,.*')
+            && request.resource.data.type in ['image/webp', 'image/png', 'image/jpeg'];
+        }
+
         match /slides/{slideId} {
           allow read: if canReadLesson(lessonId);
-          allow write: if isAdmin()
+          allow delete: if isAdmin();
+          allow create, update: if isAdmin()
             && request.resource.data.order is int
             && request.resource.data.elements is list
             && request.resource.data.elements.size() <= 80;

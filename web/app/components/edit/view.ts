@@ -9,6 +9,7 @@ import { overlayCollection, overlayDoc, type DraftMap } from "@shared/drafts";
 import type { Course, CourseModule, Lesson } from "@shared/models";
 import { groupLessons, useAccess, useCourseOutline, type LessonGroup } from "~/components/app/data";
 import type { WithId } from "~/lib/firestore-hooks";
+import { DIRECT_EDITS } from "~/lib/edit-config";
 import { useStaffView } from "./mode";
 import { useCourseDrafts } from "./session";
 
@@ -26,7 +27,7 @@ export function useCourseView(courseId: string | null) {
   const access = useAccess();
   const view = useStaffView(access.isStaff);
   const outline = useCourseOutline(courseId, { includeUnpublished: view.adminView });
-  const { drafts, loading: draftsLoading } = useCourseDrafts(courseId, view.editing);
+  const { drafts, loading: draftsLoading } = useCourseDrafts(courseId, view.editing && !DIRECT_EDITS);
   const shown: DraftMap | undefined = view.editing ? drafts : undefined;
 
   const course = useMemo(() => {

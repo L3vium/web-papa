@@ -377,7 +377,7 @@ function ImagePanel({ ctx, el, patch }: P<"image"> & { ctx: Ctx }) {
           if (src) patch<El<"image">>({ src });
         }}
       />
-      <TextField label="Ou adresse https://" value={el.src.startsWith("deck-assets/") ? "" : el.src} placeholder={el.src.startsWith("deck-assets/") ? "Image déposée" : "https://…"} onChange={(src) => src && patch<El<"image">>({ src })} />
+      <TextField label="Ou adresse https://" value={!/^https:/i.test(el.src) ? "" : el.src} placeholder={!/^https:/i.test(el.src) ? "Image déposée" : "https://…"} onChange={(src) => src && patch<El<"image">>({ src })} />
       <TextField label="Texte alternatif (accessibilité)" value={el.alt} maxLength={300} onChange={(alt) => patch<El<"image">>({ alt })} />
       <Row label="Cadrage">
         <Segmented

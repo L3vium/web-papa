@@ -17,6 +17,7 @@ const EditableTextImpl = lazy(() => import("./Editable").then((m) => ({ default:
 const EditableMarkdownImpl = lazy(() => import("./Editable").then((m) => ({ default: m.EditableMarkdownImpl })));
 export const LazyEditBar = lazy(() => import("./EditBar"));
 export const LazyCurriculumBoard = lazy(() => import("./CurriculumBoard"));
+export const LazyCourseAdminActions = lazy(() => import("./CourseAdminActions"));
 const tools = () => import("./lesson/LessonEditTools");
 export const LazyLessonToolbar = lazy(() => tools().then((m) => ({ default: m.LessonToolbar })));
 export const LazyLessonOverlays = lazy(() => tools().then((m) => ({ default: m.LessonOverlays })));
