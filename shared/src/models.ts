@@ -120,6 +120,8 @@ export interface Lesson {
 /** courses/{courseId}/content/{lessonId} — réservé aux ayants droit (ou aperçu gratuit). */
 export interface LessonContent {
   body: string; // Markdown (rendu sans HTML brut)
+  /** Forfait gratuit : vidéo de la leçon hébergée sur YouTube (non répertoriée), identifiant à 11 caractères. */
+  youtubeId?: string;
   resources: { name: string; path: string }[]; // chemins Storage resources/{courseId}/...
 }
 
@@ -445,6 +447,9 @@ export const paths = {
   deck: (c: string, l: string) => `courses/${c}/decks/${l}`,
   slides: (c: string, l: string) => `courses/${c}/decks/${l}/slides`,
   slide: (c: string, l: string, s: string) => `courses/${c}/decks/${l}/slides/${s}`,
+  /** Image d'un support stockée dans Firestore (forfait gratuit, sans Storage) : { data: data URL, type }. */
+  deckAsset: (c: string, l: string, a: string) => `courses/${c}/decks/${l}/assets/${a}`,
+  deckAssets: (c: string, l: string) => `courses/${c}/decks/${l}/assets`,
   transcript: (v: string) => `transcripts/${v}`,
   videoStats: (v: string) => `videoStats/${v}`,
   videoStatsDay: (v: string, day: string) => `videoStats/${v}/days/${day}`,

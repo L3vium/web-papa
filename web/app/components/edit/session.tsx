@@ -25,6 +25,7 @@ import {
 import { paths, type Course, type Lesson } from "@shared/models";
 import { AdminProviders } from "~/components/admin/ui";
 import { useAuth } from "~/lib/auth";
+import { DIRECT_EDITS } from "~/lib/edit-config";
 import { db } from "~/lib/firebase";
 import { useQuery, type WithId } from "~/lib/firestore-hooks";
 
@@ -100,6 +101,8 @@ async function commitDirect(courseId: string, ops: readonly EditOp[], lessons: r
         if (t.kind === "lesson") [paths.lessonContent(courseId, l), paths.quiz(courseId, l), paths.quizAnswers(courseId, l), paths.deck(courseId, l)].forEach(del);
         const slides = await getDocs(collection(fs, paths.slides(courseId, l)));
         slides.docs.forEach((s) => del(s.ref.path));
+        const assets = await getDocs(collection(fs, paths.deckAssets(courseId, l)));
+        assets.docs.forEach((s) => del(s.ref.path));
       }
     }
   }
@@ -149,7 +152,7 @@ export function EditSessionProvider({
   children: ReactNode;
 }) {
   const { user } = useAuth();
-  const direct = course?.status === "draft";
+  const direct = DIRECT_EDITS || course?.status === "draft";
   const ref = useRef({ lessons, drafts, direct, uid: user?.uid ?? "" });
   ref.current = { lessons, drafts, direct, uid: user?.uid ?? "" };
 

@@ -11,6 +11,7 @@ import { DECK_DATA_MAX_CHANGED, DECK_DATA_MAX_VALUE, deckDataPath, paths, type D
 import { useAuth } from "~/lib/auth";
 import { db, storage } from "~/lib/firebase";
 import { useDocument, useQuery } from "~/lib/firestore-hooks";
+import { isFsAsset, readFsAsset } from "./fs-assets";
 import { normalizeSlide, normalizeTheme, type SlideWithId } from "./model";
 
 /**
@@ -62,15 +63,16 @@ export function useDeck(
 
 const urlCache = new Map<string, Promise<string>>();
 
-/** URL affichable d'une image : https telle quelle, chemin Storage deck-assets/… → URL de téléchargement. */
+/** URL affichable d'une image : https telle quelle, image Firestore fs:… → data URL, chemin Storage deck-assets/… → URL de téléchargement. */
 export function useStorageUrl(src: string | undefined): { url: string | null; error: boolean } {
   const [state, setState] = useState<{ url: string | null; error: boolean }>({ url: null, error: false });
   useEffect(() => {
     if (!src) return setState({ url: null, error: false });
     if (/^https:\/\//i.test(src)) return setState({ url: src, error: false });
-    if (!src.startsWith("deck-assets/") || src.includes("..")) return setState({ url: null, error: true });
+    const fsAsset = isFsAsset(src);
+    if (!fsAsset && (!src.startsWith("deck-assets/") || src.includes(".."))) return setState({ url: null, error: true });
     let alive = true;
-    let p = urlCache.get(src);
+    let p = fsAsset ? readFsAsset(src) : urlCache.get(src);
     if (!p) {
       p = getDownloadURL(ref(storage(), src));
       urlCache.set(src, p);

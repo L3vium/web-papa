@@ -14,6 +14,7 @@ import { COURSE_STATUS_LABELS } from "~/components/admin/course/labels";
 import { Modal, useConfirm, useToast } from "~/components/admin/ui";
 import { Button, cx, Spinner } from "~/components/ui";
 import { callFn } from "~/lib/api";
+import { DIRECT_EDITS } from "~/lib/edit-config";
 import { setEditMode, useEditMode } from "./mode";
 import { useEditSession } from "./session";
 
@@ -30,7 +31,7 @@ export default function EditBar({ courseId, status, children }: { courseId: stri
   const [busy, setBusy] = useState<"publish" | "discard" | null>(null);
   const [errors, setErrors] = useState<PublishError[] | null>(null);
   const count = session?.drafts.size ?? 0;
-  const direct = status === "draft";
+  const direct = DIRECT_EDITS || status === "draft";
 
   const publish = async () => {
     if (!(await confirm({ title: `Publier ${count} modification${count > 1 ? "s" : ""} ?`, message: "Les apprenants verront immédiatement la nouvelle version.", confirmLabel: "Publier", tone: "primary" })))
@@ -70,7 +71,7 @@ export default function EditBar({ courseId, status, children }: { courseId: stri
         audience="apprenant"
         status={
           status &&
-          (direct ? "Formation en brouillon : enregistrement direct" : `${COURSE_STATUS_LABELS[status]?.label ?? status} : modifications en brouillon`)
+          (DIRECT_EDITS ? `${COURSE_STATUS_LABELS[status]?.label ?? status} · enregistrement immédiat` : direct ? "Formation en brouillon : enregistrement direct" : `${COURSE_STATUS_LABELS[status]?.label ?? status} : modifications en brouillon`)
         }
         statusHint={status ? COURSE_STATUS_LABELS[status]?.hint : undefined}
         count={count}

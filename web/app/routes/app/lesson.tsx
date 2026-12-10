@@ -44,6 +44,8 @@ import { ProtectedVideoPlayer } from "~/components/player/ProtectedVideoPlayer";
 import { PlayerStore, usePlayer } from "~/components/player/store";
 import { Alert, Badge, Button, ButtonLink, cx, EmptyState, formatDuration, Spinner } from "~/components/ui";
 import { errorMessage } from "~/lib/api";
+import { DIRECT_EDITS } from "~/lib/edit-config";
+import { youtubeEmbedUrl } from "~/lib/youtube";
 import { useAuth } from "~/lib/auth";
 import { useDocument, type WithId } from "~/lib/firestore-hooks";
 import { privateMeta } from "~/lib/seo";
@@ -308,6 +310,31 @@ function LessonView({ courseId, lessonId, view }: { courseId: string; lessonId: 
           <p className="mt-2 font-medium">Cette leçon fait partie de la formation complète.</p>
         </div>
         <PurchaseCta courseId={courseId} courseTitle={course.title} />
+      </div>
+    );
+  } else if (isVideo && DIRECT_EDITS) {
+    // Forfait gratuit : vidéo YouTube (non répertoriée) rangée dans le contenu protégé de la leçon.
+    const yt = contentData?.youtubeId;
+    stage = content.loading ? (
+      <div className="flex aspect-video items-center justify-center rounded-xl bg-black">
+        <Spinner className="size-8 text-white" />
+      </div>
+    ) : yt ? (
+      <div className="aspect-video overflow-hidden rounded-xl bg-black">
+        <iframe
+          key={`${courseId}/${lessonId}`}
+          src={youtubeEmbedUrl(yt, linkStart ?? 0)}
+          title={lesson.title}
+          className="size-full"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+          allowFullScreen
+          referrerPolicy="strict-origin-when-cross-origin"
+        />
+      </div>
+    ) : (
+      <div className="flex aspect-video flex-col items-center justify-center rounded-xl bg-ink-900 text-center text-ink-300">
+        <p className="font-medium text-white">Vidéo bientôt disponible</p>
+        {session && <p className="mt-1 text-sm">Ajoutez le lien YouTube dans les réglages de la leçon.</p>}
       </div>
     );
   } else if (isVideo) {

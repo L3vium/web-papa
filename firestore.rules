@@ -103,6 +103,18 @@ service cloud.firestore {
         allow read: if canReadLesson(lessonId);
         allow write: if isAdmin();
 
+        // Images des supports stockées dans Firestore (forfait gratuit, sans Cloud Storage) : data URL ≤ 900 Ko.
+        match /assets/{assetId} {
+          allow read: if canReadLesson(lessonId);
+          allow delete: if isAdmin();
+          allow create, update: if isAdmin()
+            && request.resource.data.keys().hasOnly(['data', 'type', 'createdAt'])
+            && request.resource.data.data is string
+            && request.resource.data.data.size() <= 900000
+            && request.resource.data.data.matches('^data:image/(webp|png|jpeg);base64,.*')
+            && request.resource.data.type in ['image/webp', 'image/png', 'image/jpeg'];
+        }
+
         match /slides/{slideId} {
           allow read: if canReadLesson(lessonId);
           allow write: if isAdmin()
