@@ -17,7 +17,7 @@
 
 ## Design et administration
 - Marque : **Tier One** (`shared/src/brand.ts`, source unique). URL canonique = https://bank-risk-formation.web.app tant qu'aucun domaine n'est acheté.
-- Site sombre et minimaliste « façon Fireship » : police Outfit, titres en capitales très gras, cartes de formation en couleurs pleines avec une icône (`components/courses/CourseArt.tsx`), boutons pilules jaunes. Le moins de texte possible ; le SEO passe par les balises meta, le JSON-LD (Course, ItemList, Breadcrumb), le sitemap et le HTML pré-rendu (titres et listes de leçons).
+- Site sombre et minimaliste « façon Fireship » : police Outfit, titres en capitales très gras, cartes de formation en couleurs pastel sobres avec une icône (`components/courses/CourseArt.tsx`), boutons pilules sable doré, pas d’ombres décalées « cartoon ». Le moins de texte possible ; le SEO passe par les balises meta, le JSON-LD (Course, ItemList, Breadcrumb), le sitemap et le HTML pré-rendu (titres et listes de leçons).
 - Peu de pages (accueil, /formations, /formations/:slug, connexion, pages légales). Ne pas réintroduire de pages marketing verbeuses.
 - Pas de tableau de bord admin pour le contenu : l'admin édite directement sur les pages publiques via la barre flottante (« Mode édition », « Voir comme apprenant / visiteur »). Écritures directes dans Firestore (`VITE_EDIT_DIRECT=true`).
 - Vidéos : liens YouTube (champ `youtubeId` du contenu de la leçon). Images des supports : stockées dans Firestore (`decks/{l}/assets`), pas dans Storage.

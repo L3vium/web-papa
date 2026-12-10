@@ -121,7 +121,7 @@ function CourseBody({ slug, view, snapshot }: { slug: string; view: ReturnType<t
   const lessonHref = (id: string) => `/app/formations/${slug}/${id}`;
   const look = courseLook(slug, shown.domain);
   const save = (field: "title" | "subtitle") => (value: string) => session!.commit([{ target: "course", op: "merge", data: { [field]: value } }]);
-  const cta = "inline-block rounded-full bg-accent px-7 py-3.5 text-sm font-black tracking-wide text-canvas uppercase shadow-[0_5px_0_0_#a87a0f] transition hover:-translate-y-0.5 hover:bg-accent-strong";
+  const cta = "inline-block rounded-full bg-accent px-7 py-3.5 text-sm font-black tracking-wide text-canvas uppercase transition hover:bg-accent-strong";
   let n = 0;
 
   return (
@@ -165,7 +165,7 @@ function CourseBody({ slug, view, snapshot }: { slug: string; view: ReturnType<t
             </p>
           </div>
         </div>
-        <div aria-hidden className="hidden rounded-3xl p-4 shadow-[0_10px_0_0_rgba(0,0,0,0.55)] lg:block" style={{ backgroundColor: look.bg }}>
+        <div aria-hidden className="hidden rounded-3xl p-4 lg:block" style={{ backgroundColor: look.bg }}>
           <CourseScreen slug={slug} domain={shown.domain} iconClass="size-24" />
         </div>
       </section>
