@@ -7,12 +7,13 @@
  * pour masquer toute l'interface d'administration.
  */
 import { getCourse } from "@shared/catalog";
-import type { Course, CourseLevel } from "@shared/models";
+import { paths, type Course, type CourseLevel, type Product } from "@shared/models";
 import { Lock } from "lucide-react";
 import { Suspense, useMemo } from "react";
 import { Link, useParams } from "react-router";
 import type { Route } from "./+types/course";
 import { LEVEL_LABEL } from "~/components/app/CourseVisuals";
+import { courseProductId } from "~/components/app/data";
 import { CourseScreen, courseLook } from "~/components/courses/CourseArt";
 import {
   EditableText,
@@ -23,10 +24,10 @@ import {
   useCourseView,
   useEditSession,
 } from "~/components/edit";
-import { cx, Spinner } from "~/components/ui";
+import { cx, formatEur, Spinner } from "~/components/ui";
 import { useAuth } from "~/lib/auth";
 import { catalogOutline, formatTotal, type OutlineGroup } from "~/lib/courses";
-import type { WithId } from "~/lib/firestore-hooks";
+import { useDocument, type WithId } from "~/lib/firestore-hooks";
 import { breadcrumbJsonLd, courseJsonLd, seo } from "~/lib/seo";
 
 export const meta: Route.MetaFunction = ({ params }) => {
@@ -78,6 +79,8 @@ export default function CoursePage() {
 function CourseBody({ slug, view, snapshot }: { slug: string; view: ReturnType<typeof useCourseView>; snapshot: ReturnType<typeof getCourse> }) {
   const session = useEditSession();
   const { user } = useAuth();
+  const productId = courseProductId(slug);
+  const product = useDocument<Product>(slug ? paths.product(productId) : null);
 
   const live = !view.loading && !!view.course;
   const shown: Shown | null = useMemo(() => {
@@ -119,6 +122,8 @@ function CourseBody({ slug, view, snapshot }: { slug: string; view: ReturnType<t
   const canOpen = (l: { freePreview: boolean }) => hasAccess || l.freePreview;
   const first = lessons.find((l) => canOpen(l) && l.published) ?? lessons.find((l) => canOpen(l));
   const lessonHref = (id: string) => `/app/formations/${slug}/${id}`;
+  // Vente à l'unité : produit Stripe actif (products/course-{slug}, créé depuis /admin/tarifs).
+  const buyable = !hasAccess && !view.adminView && product.data?.active === true && product.data.kind === "course";
   const look = courseLook(slug, shown.domain);
   const save = (field: "title" | "subtitle") => (value: string) => session!.commit([{ target: "course", op: "merge", data: { [field]: value } }]);
   const cta = "inline-block rounded-full bg-accent px-7 py-3.5 text-sm font-black tracking-wide text-canvas uppercase transition hover:bg-accent-strong";
@@ -149,7 +154,16 @@ function CourseBody({ slug, view, snapshot }: { slug: string; view: ReturnType<t
             />
           )}
           <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
-            {first ? (
+            {buyable && (
+              <Link to={`/app/commande/${productId}`} className={cta}>
+                Acheter · {formatEur(product.data!.amount)}
+              </Link>
+            )}
+            {buyable && first ? (
+              <Link to={lessonHref(first.id)} className="text-sm font-black tracking-wide text-accent uppercase hover:text-accent-strong">
+                Aperçu gratuit
+              </Link>
+            ) : buyable ? null : first ? (
               <Link to={lessonHref(first.id)} className={cta}>
                 {hasAccess ? "Commencer" : "Aperçu gratuit"}
               </Link>

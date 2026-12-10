@@ -110,7 +110,7 @@ export const createCheckoutSession = callable(
       custom_text: { terms_of_service_acceptance: { message: tos } },
       metadata,
       success_url: `${siteUrl()}/app/paiement/succes?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${siteUrl()}/tarifs`,
+      cancel_url: product.courseId ? `${siteUrl()}/formations/${product.courseId}` : `${siteUrl()}/formations`,
     };
     if (STRIPE_TAX_ENABLED.value() === "true") {
       params.automatic_tax = { enabled: true };

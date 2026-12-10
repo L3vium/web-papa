@@ -10,10 +10,11 @@
 
 ## Projet Firebase
 - ID : `bank-risk-formation` (`.firebaserc`). Région des Functions : `europe-west1`. Firestore : `eur3`.
-- **Forfait gratuit Spark, et il doit le rester : le site ne doit rien coûter.** Ne jamais proposer de dépendance payante ni Blaze sans que l'utilisateur le demande.
-- En conséquence, la production est un **site statique** : `npm run build:static` pré-rend les pages publiques et génère `firebase.spark.json` ; le CI déploie `--only hosting,firestore`. Pas de Cloud Functions ni de Storage, donc pas de paiement, de vidéos protégées, de correction serveur des exercices, de MCP ni de MFA (Identity Platform).
-- Le mode SSR (`npm run build`, fonction `ssr`) reste dans le code pour un éventuel passage en Blaze.
-- Compte administrateur : `baptiste.vuliem@outlook.com` (claims `admin` et `mfaExempt` : pas de MFA possible sur Spark). Mot de passe défini par l'utilisateur via « Mot de passe oublié ».
+- **Forfait Blaze (paiement à l'usage) depuis le 2026-12-10, mais le site doit rester à coût zéro** : rester dans les quotas gratuits. Ne jamais ajouter de service payant (Storage, Identity Platform/MFA, SSR, instances minimales, Speech, DRM, R2…) sans que l'utilisateur le demande.
+- La production reste un **site statique** : `npm run build:static` pré-rend les pages publiques et génère `firebase.spark.json` ; le CI déploie `--only hosting,firestore`. Vidéos sur YouTube, pas de MFA, pas de Storage.
+- **Seules fonctions déployées : le paiement Stripe** (`createCheckoutSession`, `createPortalSession`, `stripeWebhook`, `adminUpsertProduct`), déployées à la main avec `npm run deploy:payments` (le compte CI n'a pas les rôles Functions). App Check non exigé (`APP_CHECK_ENFORCE=false`, pas de clé reCAPTCHA). Secrets : `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (saisis par l'utilisateur). Webhook : `https://europe-west1-bank-risk-formation.cloudfunctions.net/stripeWebhook`. Prix : `/admin/tarifs`.
+- Le mode SSR (`npm run build`, fonction `ssr`) et les autres fonctions restent dans le code mais ne sont pas déployés.
+- Compte administrateur : `baptiste.vuliem@outlook.com` (claims `admin` et `mfaExempt` : pas de MFA, Identity Platform n'est pas activé). Mot de passe défini par l'utilisateur via « Mot de passe oublié ».
 
 ## Design et administration
 - Marque : **Tier One** (`shared/src/brand.ts`, source unique). URL canonique = https://bank-risk-formation.web.app tant qu'aucun domaine n'est acheté.

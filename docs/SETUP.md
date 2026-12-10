@@ -67,7 +67,19 @@ Ce qui fonctionne : site public, inscription et connexion par e-mail, lecture Fi
 Ce qui ne fonctionne pas sans Cloud Functions (forfait Blaze) : paiement Stripe, vidéos protégées, correction des exercices côté serveur, création automatique des documents `users/{uid}` à l'inscription, actions admin passant par des fonctions, connecteur MCP, Storage, MFA TOTP (Identity Platform).
 Les pages publiques sont figées au moment du build (catalogue éditorial) : une modification de contenu apparaît au déploiement suivant.
 
-Le reste de cette section décrit la mise en production complète, pour le jour où le projet passerait en Blaze.
+### 2.0 bis Paiement Stripe (Blaze, coût visé : 0 €)
+Le projet est passé en Blaze uniquement pour le paiement. Seules 4 fonctions sont déployées : `createCheckoutSession`, `createPortalSession`, `stripeWebhook`, `adminUpsertProduct` (quotas gratuits Cloud Functions : 2 M d'appels/mois). Stripe prélève sa commission sur chaque vente, rien d'autre.
+
+1. Stripe (mode test d'abord) → Développeurs → Webhooks → ajouter un endpoint :
+   `https://europe-west1-bank-risk-formation.cloudfunctions.net/stripeWebhook`, événements `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `customer.subscription.*`, `invoice.paid`, `charge.refunded`.
+2. Secrets (valeurs collées par vous, jamais versionnées) :
+   `npx firebase-tools@15 functions:secrets:set STRIPE_SECRET_KEY --project bank-risk-formation` (clé `sk_test_…` puis `sk_live_…`)
+   `npx firebase-tools@15 functions:secrets:set STRIPE_WEBHOOK_SECRET --project bank-risk-formation` (`whsec_…`)
+3. `npm run deploy:payments` (depuis un poste connecté avec `firebase login`), puis
+   `npx firebase-tools@15 functions:artifacts:setpolicy --location europe-west1 --days 1 --force --project bank-risk-formation` (images de build supprimées : reste sous les 0,5 Go gratuits d'Artifact Registry).
+4. Créer les prix dans `/admin/tarifs` : le bouton « Acheter » apparaît alors sur la page de la formation.
+
+Le reste de cette section décrit la mise en production complète (toutes les fonctions, SSR, Storage), non utilisée.
 
 ### 2.1 Projet Firebase
 1. Créez un projet sur https://console.firebase.google.com, passez au **forfait Blaze** (obligatoire pour Cloud Functions/Stripe) et **créez une alerte budgétaire** (ex. 10 €/mois) dans Google Cloud Billing.
