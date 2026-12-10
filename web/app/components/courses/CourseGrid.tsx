@@ -31,7 +31,7 @@ export function CourseCard({ course, admin, onMove }: { course: CourseSummary; a
       <Link
         to={`/formations/${course.slug}`}
         style={{ backgroundColor: look.bg, color: look.fg }}
-        className="flex h-full flex-col rounded-2xl p-3 pb-5 shadow-[0_8px_0_0_rgba(0,0,0,0.55)] transition group-hover:-translate-y-1 group-hover:shadow-[0_12px_0_0_rgba(0,0,0,0.55)]"
+        className="flex h-full flex-col rounded-2xl p-3 pb-5 transition duration-200 group-hover:-translate-y-1 group-hover:shadow-[0_16px_40px_-12px_rgba(0,0,0,0.7)]"
       >
         <CourseScreen slug={course.slug} domain={course.domain} />
         <h3 className="mt-4 px-2 text-xl leading-tight font-black tracking-tight uppercase">

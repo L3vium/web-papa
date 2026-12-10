@@ -4,7 +4,7 @@
 /*
  * Design tokens.
  *  - Site (thème sombre, épuré) : canvas (fond), panel / panel-2 (surfaces), line (bordures), fg (texte),
- *    mute (texte secondaire), accent (ambre, actions principales). Ex. bg-canvas text-fg ring-line.
+ *    mute (texte secondaire), accent (sable doré pastel, actions principales). Ex. bg-canvas text-fg ring-line.
  *  - Back-office et anciens écrans (thème clair) : ink (bleu nuit), brand (émeraude), gold.
  */
 @theme {
@@ -17,8 +17,8 @@
   --color-line: #2e2a31;
   --color-fg: #f3f1ee;
   --color-mute: #a19ca6;
-  --color-accent: #ffc53d;
-  --color-accent-strong: #ffd56b;
+  --color-accent: #e3c88f;
+  --color-accent-strong: #ecd6a8;
 
   --color-ink-50: #f4f7fa;
   --color-ink-100: #e6edf4;

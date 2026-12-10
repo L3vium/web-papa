@@ -5,7 +5,7 @@ import { cx } from "~/components/ui";
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" aria-hidden className={cx("shrink-0", className)}>
-      <rect width="32" height="32" rx="8" fill="#ffc53d" />
+      <rect width="32" height="32" rx="8" fill="#e3c88f" />
       <path d="M15 7.5h5.5V22h-4.4v-8.6l-3.4 1.8-1.4-3.6Z" fill="#0f0e10" />
       <rect x="9.5" y="24" width="13" height="2.6" rx="1.3" fill="#0f0e10" />
     </svg>
