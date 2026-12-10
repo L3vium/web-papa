@@ -45,6 +45,6 @@ const hosting = {
 // Les pages pré-rendues changent à chaque déploiement : pas de cache navigateur long (les /assets restent immuables).
 hosting.headers = [...hosting.headers, { source: "**/*.@(html|data)", headers: [{ key: "Cache-Control", value: "public, max-age=0, s-maxage=300" }] }];
 
-const spark = { hosting, firestore: config.firestore, emulators: config.emulators };
+const spark = { hosting, firestore: config.firestore, auth: config.auth, emulators: config.emulators };
 writeFileSync(resolve(root, "firebase.spark.json"), JSON.stringify(spark, null, 2) + "\n");
 console.log("✔ Build statique prêt : web/build/client + firebase.spark.json (Hosting + règles Firestore).");
