@@ -1,6 +1,6 @@
 /**
  * En-tête du site : quasi pleine largeur (.container-wide), une seule entrée de navigation.
- * Côté droit selon la session : visiteur → « Connexion » + « Commencer » ; membre → menu compte.
+ * Côté droit selon la session : visiteur → « Connexion » ; membre → menu compte.
  * Pendant le pré-rendu et le chargement de la session, les liens visiteur sont rendus invisibles
  * (pas de saut de mise en page, pas de flash « Connexion » pour un membre connecté).
  */
@@ -79,21 +79,22 @@ function AuthActions() {
   const loading = authLoading && !waited;
   if (user && !loading) return <AccountMenu />;
   return (
-    <div className={cx("flex items-center gap-1 sm:gap-2", loading && "invisible")}>
-      <Link to="/connexion" className="rounded-lg px-3 py-2 text-sm font-medium text-mute hover:text-fg">
-        Connexion
-      </Link>
-      <Link to="/inscription" className="rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-canvas hover:bg-accent-strong">
-        Commencer
-      </Link>
-    </div>
+    <Link
+      to="/connexion"
+      className={cx(
+        "rounded-full px-5 py-2 text-xs font-black tracking-wide text-accent uppercase ring-2 ring-accent transition hover:bg-accent hover:text-canvas",
+        loading && "invisible",
+      )}
+    >
+      Connexion
+    </Link>
   );
 }
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-line/70 bg-canvas/80 backdrop-blur-md">
-      <div className="container-wide flex h-16 items-center gap-6 sm:gap-10">
+    <header className="sticky top-0 z-40 bg-canvas/85 backdrop-blur-md">
+      <div className="container-wide flex h-18 items-center gap-3 sm:gap-10">
         <Link to="/" className="rounded-lg" aria-label={`${BRAND.name} — accueil`}>
           <Logo />
         </Link>
@@ -103,7 +104,7 @@ export function SiteHeader() {
               <li key={item.to}>
                 <NavLink
                   to={item.to}
-                  className={({ isActive }) => cx("rounded-lg px-3 py-2 text-sm font-medium transition-colors", isActive ? "text-fg" : "text-mute hover:text-fg")}
+                  className={({ isActive }) => cx("rounded-lg px-3 py-2 text-sm font-bold tracking-wide uppercase transition-colors", isActive ? "text-fg" : "text-mute hover:text-fg")}
                 >
                   {item.label}
                 </NavLink>

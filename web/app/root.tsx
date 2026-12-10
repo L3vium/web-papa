@@ -4,10 +4,10 @@ import { AuthProvider, FullPageSpinner } from "./lib/auth";
 import { orgJsonLd } from "./lib/seo";
 import "./app.css";
 // Phase 8 — SEO (Core Web Vitals) : préchargement des polices variables latines utilisées au-dessus de la ligne de flottaison.
-import interLatin from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
+import outfitLatin from "@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2?url";
 
 export const links: Route.LinksFunction = () => [
-  { rel: "preload", href: interLatin, as: "font", type: "font/woff2", crossOrigin: "anonymous" },
+  { rel: "preload", href: outfitLatin, as: "font", type: "font/woff2", crossOrigin: "anonymous" },
   { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
   { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
   { rel: "manifest", href: "/site.webmanifest" },
@@ -19,7 +19,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#0a0b0e" />
+        <meta name="theme-color" content="#0f0e10" />
         <meta name="color-scheme" content="dark" />
         <meta name="format-detection" content="telephone=no" />
         <Meta />

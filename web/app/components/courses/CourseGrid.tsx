@@ -8,45 +8,47 @@ import { ArrowLeft, ArrowRight, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { paths } from "@shared/models";
-import { LEVEL_LABEL } from "~/components/app/CourseVisuals";
 import { setEditMode } from "~/components/edit/mode";
 import { cx } from "~/components/ui";
 import { errorMessage } from "~/lib/api";
-import { DOMAIN_TONE, domainName, formatTotal, type CourseSummary } from "~/lib/courses";
+import { formatTotal, type CourseSummary } from "~/lib/courses";
+import { CourseScreen, courseLook } from "./CourseArt";
 import { db } from "~/lib/firebase";
 
 const STATUS_LABEL: Record<string, string> = { draft: "Brouillon", hidden: "Masquée", archived: "Archivée" };
 
-export function CourseCard({ course, index, admin, onMove }: { course: CourseSummary; index: number; admin?: boolean; onMove?: (dir: -1 | 1) => void }) {
-  const tone = course.domain ? DOMAIN_TONE[course.domain] : DOMAIN_TONE.risques;
+/** « Titre : précision » → titre en capitales, précision en petit (le titre complet reste dans le h3). */
+export function splitTitle(title: string): [string, string] {
+  const i = title.indexOf(" : ");
+  return i > 0 ? [title.slice(0, i), title.slice(i + 3)] : [title, ""];
+}
+
+export function CourseCard({ course, admin, onMove }: { course: CourseSummary; admin?: boolean; onMove?: (dir: -1 | 1) => void }) {
+  const look = courseLook(course.slug, course.domain);
+  const [main, rest] = splitTitle(course.title);
   return (
-    <div className="group relative">
+    <div className="group relative h-full">
       <Link
         to={`/formations/${course.slug}`}
-        className="flex h-full flex-col overflow-hidden rounded-2xl bg-panel ring-1 ring-line transition hover:-translate-y-0.5 hover:ring-white/20"
+        style={{ backgroundColor: look.bg, color: look.fg }}
+        className="flex h-full flex-col rounded-2xl p-3 pb-5 shadow-[0_8px_0_0_rgba(0,0,0,0.55)] transition group-hover:-translate-y-1 group-hover:shadow-[0_12px_0_0_rgba(0,0,0,0.55)]"
       >
-        <div className={cx("relative h-32 bg-gradient-to-br to-transparent p-5", tone.glow)}>
-          <span className={cx("rounded-full px-2.5 py-1 text-xs font-semibold", tone.bg, tone.text)}>{domainName(course.domain) || "Formation"}</span>
-          <span aria-hidden className="absolute right-5 bottom-2 text-6xl font-black tracking-tighter text-white/[0.06]">
-            {String(index + 1).padStart(2, "0")}
-          </span>
-        </div>
-        <div className="flex flex-1 flex-col p-5 pt-4">
-          <h3 className="text-lg leading-snug font-bold tracking-tight text-fg">{course.title}</h3>
-          {course.subtitle && <p className="mt-2 line-clamp-2 text-sm text-mute">{course.subtitle}</p>}
-          <p className="mt-auto pt-5 text-xs text-mute">
-            {course.lessonCount} leçons
-            {course.totalDurationSec > 0 && ` · ${formatTotal(course.totalDurationSec)}`} · {LEVEL_LABEL[course.level] ?? course.level}
-          </p>
-        </div>
+        <CourseScreen slug={course.slug} domain={course.domain} />
+        <h3 className="mt-4 px-2 text-xl leading-tight font-black tracking-tight uppercase">
+          {main}
+          {rest && <span className="mt-1 block text-sm font-semibold tracking-normal normal-case opacity-75">{rest}</span>}
+        </h3>
+        <p className="mt-auto px-2 pt-3 text-xs font-semibold opacity-70">
+          {course.lessonCount} leçons{course.totalDurationSec > 0 && ` · ${formatTotal(course.totalDurationSec)}`}
+        </p>
       </Link>
       {admin && STATUS_LABEL[course.status] && (
-        <span className="pointer-events-none absolute top-4 right-4 rounded-full bg-accent/15 px-2.5 py-1 text-xs font-semibold text-accent">
+        <span className="pointer-events-none absolute top-5 left-5 rounded-full bg-accent px-2.5 py-1 text-xs font-bold text-canvas">
           {STATUS_LABEL[course.status]}
         </span>
       )}
       {admin && onMove && (
-        <div className="absolute right-3 bottom-3 flex gap-1 opacity-0 transition group-hover:opacity-100 focus-within:opacity-100">
+        <div className="absolute top-5 right-5 flex gap-1 opacity-0 transition group-hover:opacity-100 focus-within:opacity-100">
           <button type="button" onClick={() => onMove(-1)} className="rounded-md bg-panel-2 p-1.5 text-mute ring-1 ring-line hover:text-fg" title="Avancer">
             <ArrowLeft className="size-4" aria-hidden />
             <span className="sr-only">Déplacer avant</span>
@@ -114,7 +116,7 @@ function NewCourseCard({ nextOrder }: { nextOrder: number }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex min-h-64 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line text-mute transition hover:border-accent hover:text-accent"
+        className="flex h-full min-h-64 w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-mute/40 text-mute transition hover:border-accent hover:text-accent"
       >
         <Plus className="size-6" aria-hidden />
         <span className="font-semibold">Nouvelle formation</span>
@@ -173,10 +175,10 @@ export function CourseGrid({ courses, adminView, editing }: { courses: CourseSum
   return (
     <>
       {moveError && <p className="mb-4 text-sm text-red-400">{moveError}</p>}
-      <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+      <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
         {courses.map((c, i) => (
           <li key={c.slug}>
-            <CourseCard course={c} index={i} admin={adminView} onMove={editing ? (dir) => void move(i, dir) : undefined} />
+            <CourseCard course={c} admin={adminView} onMove={editing ? (dir) => void move(i, dir) : undefined} />
           </li>
         ))}
         {editing && (
