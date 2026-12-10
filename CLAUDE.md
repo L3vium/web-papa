@@ -1,0 +1,19 @@
+# Règles de travail (Claude)
+
+## Git et déploiement
+- Remote : `git@github.com:L3vium/web-papa.git`.
+- **Chaque feature** est committée puis poussée sur la branche **`dev`**, une par une, dès qu'elle est terminée et vérifiée (typecheck, tests concernés).
+- **À la fin de chaque prompt**, `dev` est fusionnée dans **`main`** et `main` est poussée.
+- Un push sur `main` déclenche le déploiement automatique sur Firebase, projet **`bank-risk-formation`** (« bank risk formation »), via `.github/workflows/deploy.yml`. Authentification sans clé : Workload Identity Federation, limitée au dépôt `L3vium/web-papa` et à la branche `main`.
+- Après le push sur `main`, suivre le run GitHub Actions jusqu'au bout, vérifier le site en ligne, puis **donner le lien** à l'utilisateur : https://bank-risk-formation.web.app
+- Ne jamais pousser de secret. La configuration Web Firebase (`web/.env.production`) et les variables non secrètes des Functions (`functions/.env.bank-risk-formation`) sont publiques et versionnées ; les secrets vivent dans Secret Manager (`firebase functions:secrets:set …`).
+
+## Projet Firebase
+- ID : `bank-risk-formation` (`.firebaserc`). Région des Functions : `europe-west1`. Firestore : `eur3`.
+- **Forfait gratuit Spark, et il doit le rester : le site ne doit rien coûter.** Ne jamais proposer de dépendance payante ni Blaze sans que l'utilisateur le demande.
+- En conséquence, la production est un **site statique** : `npm run build:static` pré-rend les pages publiques et génère `firebase.spark.json` ; le CI déploie `--only hosting,firestore`. Pas de Cloud Functions ni de Storage, donc pas de paiement, de vidéos protégées, de correction serveur des exercices, de MCP ni de MFA (Identity Platform).
+- Le mode SSR (`npm run build`, fonction `ssr`) reste dans le code pour un éventuel passage en Blaze.
+- Compte administrateur : `baptiste.vuliem@outlook.com` (claim `admin`).
+
+## Leçons
+Voir [tasks/lessons.md](tasks/lessons.md).

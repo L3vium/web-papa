@@ -1,0 +1,50 @@
+# Déploiement automatique sur Firebase (projet bank-risk-formation) à chaque push sur main.
+# Authentification sans clé : Workload Identity Federation (pool « github »), acceptée uniquement
+# pour le dépôt L3vium/web-papa et la branche main (condition côté Google Cloud).
+name: Deploy to Firebase
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment:
+      name: production
+      url: https://bank-risk-formation.web.app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/314404786927/locations/global/workloadIdentityPools/github/providers/github
+          service_account: github-deployer@bank-risk-formation.iam.gserviceaccount.com
+
+      - name: Check production config
+        run: node scripts/check-deploy.mjs
+
+      # Forfait gratuit Spark : site statique (pages pré-rendues + gabarit SPA) et règles Firestore, sans
+      # Cloud Functions ni Storage. Le jour où le projet passe en Blaze : `npm run build` puis `firebase deploy`.
+      - name: Build (static)
+        run: npm run build:static
+
+      - name: Deploy (Hosting + Firestore rules)
+        run: npx --yes firebase-tools@15 deploy --config firebase.spark.json --only hosting,firestore --project bank-risk-formation --non-interactive --force

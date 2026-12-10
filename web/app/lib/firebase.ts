@@ -23,7 +23,7 @@ interface Services {
 
 let services: Services | null = null;
 
-/** Faux si le build n'a pas reçu la configuration Web Firebase (web/.env.production.local). */
+/** Faux si le build n'a pas reçu la configuration Web Firebase (web/.env.production). */
 export const isFirebaseConfigured = () => Boolean(env.VITE_FIREBASE_API_KEY && env.VITE_FIREBASE_PROJECT_ID);
 
 function init(): Services {

@@ -1,5 +1,6 @@
 {
   "projects": {
-    "default": "demo-papa"
+    "default": "bank-risk-formation",
+    "demo": "demo-papa"
   }
 }
