@@ -16,10 +16,10 @@ export const LEGAL = {
   vatNumber: "[À COMPLÉTER : n° TVA intracommunautaire]",
   address: "[À COMPLÉTER : adresse du siège social]",
   phone: "[À COMPLÉTER : téléphone]",
-  email: BRAND.supportEmail,
+  email: BRAND.supportEmail || "[À COMPLÉTER : email de contact]",
   publicationDirector: "[À COMPLÉTER : nom du directeur de la publication]",
   /** Délégué à la protection des données ou référent RGPD (facultatif pour une petite structure). */
-  dpoContact: BRAND.supportEmail,
+  dpoContact: BRAND.supportEmail || "[À COMPLÉTER : contact RGPD]",
   /** Médiateur de la consommation (obligatoire — art. L612-1 du Code de la consommation). */
   mediator: {
     name: "[À COMPLÉTER : nom du médiateur de la consommation]",

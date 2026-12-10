@@ -92,10 +92,15 @@ export default function CheckoutSuccess() {
               <Clock className="mx-auto size-12 text-gold-500" aria-hidden />
               <h1 className="mt-5 font-display text-2xl font-semibold text-ink-900">Paiement bien reçu</h1>
               <p className="mt-2 text-sm text-ink-600">
-                Votre accès sera activé dans quelques minutes. Si ce n'est pas le cas d'ici 15 minutes, contactez-nous à{" "}
-                <a href={`mailto:${BRAND.supportEmail}`} className="font-semibold text-brand-700 hover:underline">
-                  {BRAND.supportEmail}
-                </a>{" "}
+                Votre accès sera activé dans quelques minutes. Si ce n'est pas le cas d'ici 15 minutes, contactez-nous
+                {BRAND.supportEmail && (
+                  <>
+                    {" "}à{" "}
+                    <a href={`mailto:${BRAND.supportEmail}`} className="font-semibold text-brand-700 hover:underline">
+                      {BRAND.supportEmail}
+                    </a>
+                  </>
+                )}{" "}
                 : nous réglerons cela rapidement.
               </p>
               <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">

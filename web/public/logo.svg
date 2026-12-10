@@ -1,15 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <!-- Monogramme de marque (indépendant du nom). Même dessin que favicon.svg, en haute définition. -->
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#172c42"/>
-      <stop offset="1" stop-color="#07121f"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <rect x="128" y="272" width="64" height="128" rx="14" fill="#12b386"/>
-  <rect x="224" y="208" width="64" height="192" rx="14" fill="#12b386"/>
-  <rect x="320" y="144" width="64" height="256" rx="14" fill="#34cd9f"/>
-  <path d="M112 232 208 160l64 32 128-96" fill="none" stroke="#e7bd62" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="400" cy="96" r="24" fill="#e7bd62"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="512" height="512">
+  <!-- Monogramme Tier One : un « 1 » posé sur une marche. Même dessin que favicon.svg. -->
+  <rect width="32" height="32" rx="8" fill="#ffc53d"/>
+  <path d="M15 7.5h5.5V22h-4.4v-8.6l-3.4 1.8-1.4-3.6Z" fill="#0f0e10"/>
+  <rect x="9.5" y="24" width="13" height="2.6" rx="1.3" fill="#0f0e10"/>
 </svg>

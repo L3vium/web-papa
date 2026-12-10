@@ -100,7 +100,8 @@ export function useCourseList() {
     () => (all ? collection(db(), paths.courses()) : query(collection(db(), paths.courses()), where("status", "==", "published"))),
     [all],
   );
-  const live = !q.loading && !q.error;
+  // Réponse vide pour un visiteur = Firestore hors ligne (cache vide) : on garde le catalogue intégré.
+  const live = !q.loading && !q.error && (all || q.data.length > 0);
   const courses = useMemo(
     () => (live ? q.data.map(fromFirestore).sort((a, b) => a.order - b.order || a.title.localeCompare(b.title, "fr")) : CATALOG_SUMMARIES),
     [live, q.data],
