@@ -29,6 +29,12 @@ interface Options {
   fn?: Omit<CallableOptions, "region" | "enforceAppCheck">;
 }
 
+/**
+ * App Check exigé sauf émulateur ou APP_CHECK_ENFORCE=false (variable non secrète, lue au déploiement et à
+ * l'exécution) : la production n'a pas encore de clé reCAPTCHA Enterprise, le client n'envoie donc pas de jeton.
+ */
+const ENFORCE_APP_CHECK = !IS_EMULATOR && process.env.APP_CHECK_ENFORCE !== "false";
+
 export function callable<N extends FnName>(
   name: N,
   opts: Options,
@@ -37,7 +43,7 @@ export function callable<N extends FnName>(
   return onCall(
     {
       region: FUNCTIONS_REGION,
-      enforceAppCheck: !IS_EMULATOR,
+      enforceAppCheck: ENFORCE_APP_CHECK,
       ...opts.fn,
     },
     async (req) => {
