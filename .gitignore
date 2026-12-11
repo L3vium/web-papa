@@ -21,3 +21,5 @@ ssr/build/
 ssr/node_modules/
 # Config Hosting du build statique (générée par scripts/build-static.mjs)
 firebase.spark.json
+# Généré par scripts/build-payments.mjs
+functions-payments/

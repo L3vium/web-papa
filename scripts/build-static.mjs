@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Build STATIQUE pour le forfait gratuit Spark (aucune Cloud Function, aucun coût possible).
+ * Build STATIQUE de production : pages pré-rendues + seulement les 4 fonctions Stripe (codebase « payments »).
  *
  *   npm run build:static
  *   npx firebase-tools deploy --config firebase.spark.json --only hosting,firestore
@@ -46,6 +46,17 @@ const hosting = {
 // déploiement). Règle placée AVANT celle de /assets/**, qui la surcharge (fichiers versionnés, immuables).
 hosting.headers = [{ source: "**", headers: [{ key: "Cache-Control", value: "no-cache" }] }, ...hosting.headers];
 
-const spark = { hosting, firestore: config.firestore, auth: config.auth, emulators: config.emulators };
+// Seules fonctions déployées : le paiement Stripe (codebase « payments », bundle léger construit par
+// scripts/build-payments.mjs). Rien d'autre ne tourne côté serveur : on reste dans les quotas gratuits.
+const functions = [
+  {
+    source: "functions-payments",
+    codebase: "payments",
+    runtime: "nodejs22",
+    ignore: ["node_modules", ".git", "*.log"],
+    predeploy: ['node "$PROJECT_DIR/scripts/build-payments.mjs"', 'npm --prefix "$RESOURCE_DIR" install --omit=dev --no-audit --no-fund --loglevel=error'],
+  },
+];
+const spark = { hosting, firestore: config.firestore, functions, auth: config.auth, emulators: config.emulators };
 writeFileSync(resolve(root, "firebase.spark.json"), JSON.stringify(spark, null, 2) + "\n");
 console.log("✔ Build statique prêt : web/build/client + firebase.spark.json (Hosting + règles Firestore).");
