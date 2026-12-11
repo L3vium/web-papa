@@ -6,6 +6,7 @@ import type Stripe from "stripe";
 import { logger } from "firebase-functions";
 import { onRequest } from "firebase-functions/v2/https";
 import { ALL_ACCESS_ENTITLEMENT, FUNCTIONS_REGION } from "@shared/constants";
+import { catalogProduct } from "@shared/catalog";
 import { isPurchasableCourse, paths, type Course, type Entitlement, type Product } from "@shared/models";
 import { callable, HttpsError } from "./lib/callable";
 import { adminAuth, db, FieldValue, Timestamp } from "./lib/admin";
@@ -42,6 +43,34 @@ function clientIp(raw: unknown): string | null {
   return (first || req?.ip || null)?.slice(0, 64) ?? null;
 }
 
+/**
+ * Crée products/{productId} (et le produit + prix Stripe) à partir du catalogue si ce tarif n'existe pas encore.
+ * Clés d'idempotence : deux premières commandes simultanées ne créent qu'un seul produit et un seul prix Stripe.
+ */
+async function ensureCatalogProduct(productId: string): Promise<Product | undefined> {
+  const base = catalogProduct(productId);
+  if (!base) return undefined;
+  const stripe = getStripe();
+  const metadata = { productId, courseId: base.courseId ?? "" };
+  const sp = await stripe.products.create(
+    { name: base.label, active: true, metadata },
+    { idempotencyKey: `catalog-product-${productId}` },
+  );
+  const price = await stripe.prices.create(
+    { product: sp.id, currency: "eur", unit_amount: base.amount, tax_behavior: "inclusive", metadata: { productId } },
+    { idempotencyKey: `catalog-price-${productId}-${base.amount}` },
+  );
+  await stripe.products.update(sp.id, { default_price: price.id });
+  const product: Product = { ...base, stripeProductId: sp.id, stripePriceId: price.id };
+  const ref = db.doc(paths.product(productId));
+  await db.runTransaction(async (tx) => {
+    if ((await tx.get(ref)).exists) return; // créé entre-temps (admin ou autre commande) : on le garde
+    tx.set(ref, { ...product, updatedAt: FieldValue.serverTimestamp() });
+  });
+  logger.info(`[checkout] tarif ${productId} créé depuis le catalogue (${base.amount} c)`);
+  return ((await ref.get()).data() as Product | undefined) ?? product;
+}
+
 /* ───────────────────────────── Checkout ───────────────────────────── */
 
 export const createCheckoutSession = callable(
@@ -51,7 +80,9 @@ export const createCheckoutSession = callable(
     await rateLimit(`checkout_${ctx.uid}`, { max: 10, windowSec: 600 });
 
     const snap = await db.doc(paths.product(productId)).get();
-    const product = snap.data() as Product | undefined;
+    let product = snap.data() as Product | undefined;
+    // Formation du catalogue sans tarif enregistré : création du produit et du prix Stripe au prix du catalogue.
+    if (!snap.exists) product = await ensureCatalogProduct(productId);
     if (!product || !product.active || !product.stripePriceId) {
       throw new HttpsError("not-found", "Cette offre n'est pas disponible.");
     }

@@ -2,6 +2,7 @@ import { Check, ChevronLeft, CreditCard, Lock, RefreshCcw, ShieldCheck } from "l
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { BRAND } from "@shared/brand";
+import { catalogProduct } from "@shared/catalog";
 import { paths, type Course, type Product } from "@shared/models";
 import { isValidId, useAccess } from "~/components/app/data";
 import { PageLoading, PageNotFound } from "~/components/app/PageState";
@@ -26,7 +27,9 @@ export default function Checkout() {
   const params = useParams();
   const productId = isValidId(params.productId) ? params.productId : null;
   const product = useDocument<Product>(productId ? paths.product(productId) : null);
-  const courseId = product.data?.kind === "course" ? product.data.courseId : undefined;
+  // Pas encore de tarif enregistré : prix du catalogue (le produit Stripe est créé à la première commande).
+  const p = product.data ?? (product.loading || !productId ? null : catalogProduct(productId));
+  const courseId = p?.kind === "course" ? p.courseId : undefined;
   const course = useDocument<Course>(courseId && isValidId(courseId) ? paths.course(courseId) : null);
   const access = useAccess();
 
@@ -36,7 +39,6 @@ export default function Checkout() {
 
   if (product.loading || access.loading) return <PageLoading />;
 
-  const p = product.data;
   if (!productId || !p || !p.active) {
     return (
       <PageNotFound
