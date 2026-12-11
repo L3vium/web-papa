@@ -3,7 +3,6 @@
  * statut (brouillon / au catalogue / masquée), pôle, niveau, suppression complète.
  * Écriture directe dans Firestore via la session d'édition ; la suppression efface aussi les sous-collections.
  */
-import { collection, deleteDoc, doc, getDocs, writeBatch } from "firebase/firestore";
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
@@ -11,32 +10,14 @@ import { COURSE_DOMAINS, paths, type Course, type CourseDomain, type CourseLevel
 import { COURSE_DOMAIN_LABELS, COURSE_STATUS_LABELS } from "~/components/admin/course/labels";
 import { useConfirm, useToast } from "~/components/admin/ui";
 import { LEVEL_LABEL } from "~/components/app/CourseVisuals";
-import { db } from "~/lib/firebase";
+import { deleteCourse } from "./deleteCourse";
 import type { WithId } from "~/lib/firestore-hooks";
 import { useRequiredEditSession } from "./session";
 
 const STATUSES: CourseStatus[] = ["draft", "published", "hidden"];
 const LEVELS: CourseLevel[] = ["debutant", "intermediaire", "avance"];
-const SUBCOLLECTIONS = ["modules", "lessons", "content", "quizzes", "quizAnswers", "drafts"] as const;
 
 const selectClass = "rounded-full bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-white outline-none hover:bg-white/15 [&>option]:text-ink-900";
-
-async function deleteCourse(courseId: string) {
-  const fs = db();
-  const refs = [];
-  for (const sub of SUBCOLLECTIONS) refs.push(...(await getDocs(collection(fs, `${paths.course(courseId)}/${sub}`))).docs.map((d) => d.ref));
-  for (const deck of (await getDocs(collection(fs, `${paths.course(courseId)}/decks`))).docs) {
-    refs.push(...(await getDocs(collection(fs, paths.slides(courseId, deck.id)))).docs.map((d) => d.ref));
-    refs.push(...(await getDocs(collection(fs, paths.deckAssets(courseId, deck.id)))).docs.map((d) => d.ref));
-    refs.push(deck.ref);
-  }
-  for (let i = 0; i < refs.length; i += 400) {
-    const b = writeBatch(fs);
-    refs.slice(i, i + 400).forEach((r) => b.delete(r));
-    await b.commit();
-  }
-  await deleteDoc(doc(fs, paths.course(courseId)));
-}
 
 export default function CourseAdminActions({ course }: { course: WithId<Course> }) {
   const session = useRequiredEditSession();

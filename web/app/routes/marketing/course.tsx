@@ -8,13 +8,14 @@
  */
 import { catalogProduct, getCourse } from "@shared/catalog";
 import { paths, type Course, type CourseLevel, type Product } from "@shared/models";
-import { Lock } from "lucide-react";
+import { EyeOff, Hourglass, LayoutGrid, Lock, Play, ShoppingCart, SignalHigh, SignalLow, SignalMedium, UserPlus } from "lucide-react";
 import { Suspense, useMemo } from "react";
 import { Link, useParams } from "react-router";
 import type { Route } from "./+types/course";
 import { LEVEL_LABEL } from "~/components/app/CourseVisuals";
 import { courseProductId } from "~/components/app/data";
 import { CourseScreen, courseLook } from "~/components/courses/CourseArt";
+import { CourseStats } from "~/components/courses/CourseGrid";
 import {
   EditableText,
   EditSessionProvider,
@@ -57,6 +58,8 @@ interface Shown {
   groups: OutlineGroup[];
 }
 
+const LEVEL_ICON: Record<string, typeof SignalLow> = { debutant: SignalLow, intermediaire: SignalMedium, avance: SignalHigh };
+
 export default function CoursePage() {
   const slug = useParams().slug ?? "";
   const view = useCourseView(slug);
@@ -93,8 +96,10 @@ function CourseBody({ slug, view, snapshot }: { slug: string; view: ReturnType<t
       }));
       return { title: c.title, subtitle: c.subtitle ?? "", description: c.description ?? "", domain: c.domain, level: c.level, groups };
     }
-    // Catalogue intégré : pendant le chargement, si Firestore est injoignable (hors ligne) ou refuse la lecture.
-    if (snapshot)
+    // Catalogue intégré : pendant le chargement ou si Firestore est injoignable. Une formation supprimée ou en
+    // brouillon (absente ou lecture refusée) n'est plus affichée aux visiteurs.
+    const unreachable = !!view.error && (view.error as { code?: string }).code !== "permission-denied";
+    if (snapshot && (view.loading || unreachable))
       return { title: snapshot.title, subtitle: snapshot.subtitle, description: snapshot.promise, domain: snapshot.domain, level: snapshot.level, groups: catalogOutline(snapshot) };
     return null;
   }, [live, view.course, view.groups, view.allGroups, view.adminView, view.loading, view.error, snapshot]);
@@ -108,9 +113,10 @@ function CourseBody({ slug, view, snapshot }: { slug: string; view: ReturnType<t
       );
     return (
       <main className="container-page flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
-        <h1 className="text-3xl font-extrabold tracking-tight">Formation introuvable</h1>
-        <Link to="/formations" className="text-accent hover:underline">
-          Voir toutes les formations
+        <h1 className="text-3xl font-black tracking-tight uppercase">Formation introuvable</h1>
+        <Link to="/formations" title="Toutes les formations" className="flex size-12 items-center justify-center rounded-full bg-accent text-canvas hover:bg-accent-strong">
+          <LayoutGrid aria-hidden className="size-5" />
+          <span className="sr-only">Toutes les formations</span>
         </Link>
       </main>
     );
@@ -127,7 +133,9 @@ function CourseBody({ slug, view, snapshot }: { slug: string; view: ReturnType<t
   const buyable = !hasAccess && !view.adminView && offer?.active === true && offer.kind === "course";
   const look = courseLook(slug, shown.domain);
   const save = (field: "title" | "subtitle") => (value: string) => session!.commit([{ target: "course", op: "merge", data: { [field]: value } }]);
-  const cta = "inline-block rounded-full bg-accent px-7 py-3.5 text-sm font-black tracking-wide text-canvas uppercase transition hover:bg-accent-strong";
+  const cta = "inline-flex items-center gap-2.5 rounded-full bg-accent px-7 py-3.5 text-sm font-black tracking-wide text-canvas uppercase transition hover:bg-accent-strong";
+  const roundCta = "flex size-12 items-center justify-center rounded-full bg-accent text-canvas transition hover:bg-accent-strong";
+  const Level = LEVEL_ICON[shown.level] ?? SignalMedium;
   let n = 0;
 
   return (
@@ -156,28 +164,37 @@ function CourseBody({ slug, view, snapshot }: { slug: string; view: ReturnType<t
           )}
           <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
             {buyable && (
-              <Link to={`/app/commande/${productId}`} className={cta}>
-                Acheter · {formatEur(offer!.amount)}
+              <Link to={`/app/commande/${productId}`} className={cta} title="Acheter la formation">
+                <ShoppingCart aria-hidden className="size-4" strokeWidth={2.5} />
+                <span className="sr-only">Acheter · </span>
+                {formatEur(offer!.amount)}
               </Link>
             )}
-            {buyable && first ? (
-              <Link to={lessonHref(first.id)} className="text-sm font-black tracking-wide text-accent uppercase hover:text-accent-strong">
-                Aperçu gratuit
-              </Link>
-            ) : buyable ? null : first ? (
-              <Link to={lessonHref(first.id)} className={cta}>
-                {hasAccess ? "Commencer" : "Aperçu gratuit"}
+            {first ? (
+              <Link
+                to={lessonHref(first.id)}
+                title={hasAccess ? "Commencer" : "Aperçu gratuit"}
+                className={buyable ? "flex size-12 items-center justify-center rounded-full text-accent ring-2 ring-accent transition hover:bg-accent hover:text-canvas" : roundCta}
+              >
+                <Play aria-hidden className="size-5 translate-x-px" fill="currentColor" />
+                <span className="sr-only">{hasAccess ? "Commencer" : "Aperçu gratuit"}</span>
               </Link>
             ) : (
-              !user && (
-                <Link to="/inscription" className={cta}>
-                  Créer un compte
+              !user &&
+              !buyable && (
+                <Link to="/inscription" className={roundCta} title="Créer un compte">
+                  <UserPlus aria-hidden className="size-5" />
+                  <span className="sr-only">Créer un compte</span>
                 </Link>
               )
             )}
-            <p className="text-sm font-semibold text-mute">
-              {lessons.length} leçons{totalSec > 0 && ` · ${formatTotal(totalSec)}`} · {LEVEL_LABEL[shown.level] ?? shown.level}
-            </p>
+            <div className="flex items-center gap-4 text-mute">
+              <CourseStats lessons={lessons.length} seconds={totalSec} className="text-sm" />
+              <span className="inline-flex items-center gap-1.5 text-sm font-semibold" title={`Niveau : ${LEVEL_LABEL[shown.level] ?? shown.level}`}>
+                <Level aria-hidden className="size-4" />
+                <span className="sr-only">Niveau : {LEVEL_LABEL[shown.level] ?? shown.level}</span>
+              </span>
+            </div>
           </div>
         </div>
         <div aria-hidden className="hidden rounded-3xl p-4 lg:block" style={{ backgroundColor: look.bg }}>
@@ -187,7 +204,7 @@ function CourseBody({ slug, view, snapshot }: { slug: string; view: ReturnType<t
 
       <div className="container-page">
         <section aria-labelledby="programme" className="max-w-4xl">
-          <h2 id="programme" className="mb-6 text-2xl font-black tracking-tight uppercase">
+          <h2 id="programme" className="sr-only">
             Programme
           </h2>
           {session ? (
@@ -197,7 +214,10 @@ function CourseBody({ slug, view, snapshot }: { slug: string; view: ReturnType<t
               </Suspense>
             </div>
           ) : lessons.length === 0 ? (
-            <p className="text-mute">Les leçons arrivent bientôt.</p>
+            <p className="flex items-center gap-2 text-mute" title="Les leçons arrivent bientôt">
+              <Hourglass aria-hidden className="size-5" />
+              <span className="sr-only">Les leçons arrivent bientôt.</span>
+            </p>
           ) : (
             <div className="space-y-8">
               {shown.groups.map((g) => {
@@ -214,10 +234,13 @@ function CourseBody({ slug, view, snapshot }: { slug: string; view: ReturnType<t
                           <>
                             <span className="w-7 shrink-0 text-xs font-bold text-mute tabular-nums">{String(n).padStart(2, "0")}</span>
                             <span className={cx("min-w-0 flex-1 truncate", open ? "text-fg" : "text-mute")}>{l.title}</span>
-                            {!l.published && <span className="rounded bg-accent/15 px-1.5 py-0.5 text-[11px] font-semibold text-accent">Non publiée</span>}
-                            {l.freePreview && !hasAccess && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-black text-canvas uppercase">Gratuit</span>}
-                            {l.durationSec > 0 && <span className="shrink-0 text-xs text-mute tabular-nums">{Math.max(1, Math.round(l.durationSec / 60))} min</span>}
-                            {!open && <Lock className="size-3.5 shrink-0 text-mute" aria-label="Réservée" />}
+                            {!l.published && <EyeOff className="size-3.5 shrink-0 text-accent" aria-label="Non publiée" />}
+                            {l.durationSec > 0 && <span className="shrink-0 text-xs text-mute tabular-nums">{Math.max(1, Math.round(l.durationSec / 60))}′</span>}
+                            {open ? (
+                              !hasAccess && <Play className="size-3.5 shrink-0 text-accent" fill="currentColor" aria-label="Aperçu gratuit" />
+                            ) : (
+                              <Lock className="size-3.5 shrink-0 text-mute" aria-label="Réservée" />
+                            )}
                           </>
                         );
                         return (

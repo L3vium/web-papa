@@ -1,5 +1,6 @@
 import { getAdditionalUserInfo } from "firebase/auth";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { LogIn, UserPlus } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { LIMITS } from "@shared/constants";
 import { AuthCard, GOOGLE_SIGNIN, OrDivider } from "~/components/auth/AuthCard";
@@ -130,15 +131,12 @@ export default function Signup() {
 
   return (
     <AuthCard
-      title="Créer votre compte"
-      subtitle="Rejoignez la communauté et commencez à vous former aux métiers de la finance."
+      title="Inscription"
       footer={
-        <>
-          Déjà inscrit ?{" "}
-          <Link to={params.get("suite") ? `/connexion?suite=${encodeURIComponent(suite)}` : "/connexion"} className="font-semibold text-brand-700 hover:underline">
-            Se connecter
-          </Link>
-        </>
+        <Link to={params.get("suite") ? `/connexion?suite=${encodeURIComponent(suite)}` : "/connexion"} className="inline-flex items-center gap-2 font-semibold text-brand-700 hover:underline">
+          <LogIn aria-hidden className="size-4" />
+          Se connecter
+        </Link>
       }
     >
       {formError && (
@@ -148,7 +146,7 @@ export default function Signup() {
       )}
 
       <form onSubmit={onSubmit} className="space-y-5" noValidate>
-        <Field label="Prénom ou pseudo" htmlFor="signup-displayName" error={errors.displayName} hint="Affiché publiquement sur le forum.">
+        <Field label="Prénom" htmlFor="signup-displayName" error={errors.displayName}>
           <Input
             id="signup-displayName"
             autoComplete="nickname"
@@ -159,7 +157,7 @@ export default function Signup() {
             aria-describedby={describe("displayName")}
           />
         </Field>
-        <Field label="Adresse email" htmlFor="signup-email" error={errors.email}>
+        <Field label="Email" htmlFor="signup-email" error={errors.email}>
           <Input
             id="signup-email"
             type="email"
@@ -181,7 +179,7 @@ export default function Signup() {
           />
         </Field>
         <PasswordStrength password={password} id="signup-password-policy" />
-        <Field label="Confirmation du mot de passe" htmlFor="signup-confirm" error={errors.confirm}>
+        <Field label="Confirmation" htmlFor="signup-confirm" error={errors.confirm}>
           <PasswordInput
             id="signup-confirm"
             autoComplete="new-password"
@@ -199,13 +197,12 @@ export default function Signup() {
               <>
                 J'accepte les{" "}
                 <Link to="/cgv" target="_blank" className="font-medium text-brand-700 underline underline-offset-2">
-                  conditions générales de vente
+                  CGV
                 </Link>{" "}
                 et la{" "}
                 <Link to="/confidentialite" target="_blank" className="font-medium text-brand-700 underline underline-offset-2">
-                  politique de confidentialité
+                  confidentialité
                 </Link>
-                .
               </>
             }
           />
@@ -216,6 +213,7 @@ export default function Signup() {
           )}
         </div>
         <Button type="submit" className="w-full" loading={busy === "email"} disabled={busy !== null}>
+          <UserPlus aria-hidden className="size-4" />
           Créer mon compte
         </Button>
       </form>

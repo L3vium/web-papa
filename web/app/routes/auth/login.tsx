@@ -1,5 +1,6 @@
 import type { MultiFactorInfo, MultiFactorResolver } from "firebase/auth";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { LogIn, UserPlus } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { AuthCard, GOOGLE_SIGNIN, OrDivider } from "~/components/auth/AuthCard";
 import { GoogleButton } from "~/components/auth/GoogleButton";
@@ -160,19 +161,16 @@ export default function Login() {
   return (
     <AuthCard
       title="Connexion"
-      subtitle="Heureux de vous revoir. Reprenez votre formation là où vous l'avez laissée."
       footer={
-        <>
-          Pas encore de compte ?{" "}
-          <Link to={signupHref} className="font-semibold text-brand-700 hover:underline">
-            Créer un compte
-          </Link>
-        </>
+        <Link to={signupHref} className="inline-flex items-center gap-2 font-semibold text-brand-700 hover:underline">
+          <UserPlus aria-hidden className="size-4" />
+          Créer un compte
+        </Link>
       }
     >
       {justVerified && (
         <Alert tone="success" className="mb-5">
-          Votre adresse email est vérifiée. Connectez-vous pour accéder à votre espace.
+          Email vérifié.
         </Alert>
       )}
       {error && (
@@ -189,7 +187,7 @@ export default function Login() {
       )}
 
       <form onSubmit={onSubmit} className="space-y-5" noValidate>
-        <Field label="Adresse email" htmlFor="email">
+        <Field label="Email" htmlFor="email">
           <Input
             id="email"
             type="email"
@@ -207,7 +205,7 @@ export default function Login() {
               Mot de passe
             </label>
             <Link to="/mot-de-passe-oublie" className="text-sm font-medium text-brand-700 hover:underline">
-              Mot de passe oublié ?
+              Oublié ?
             </Link>
           </div>
           <PasswordInput
@@ -220,6 +218,7 @@ export default function Login() {
           />
         </div>
         <Button type="submit" className="w-full" loading={busy === "email"} disabled={busy !== null}>
+          <LogIn aria-hidden className="size-4" />
           Se connecter
         </Button>
       </form>
