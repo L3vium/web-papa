@@ -13,7 +13,7 @@
  * Budget vidéo : la somme des leçons « video » du catalogue ≈ 30 h (hébergement R2).
  * Vérifier avec `catalogVideoMinutes()` après toute modification.
  */
-import type { CourseDomain, CourseLevel, LessonType } from "./models";
+import type { CourseDomain, CourseLevel, LessonType, Product } from "./models";
 
 export interface FaqItem {
   q: string;
@@ -1058,3 +1058,27 @@ export const formatMinutes = (min: number) => {
   const m = min % 60;
   return h ? `${h} h${m ? ` ${m.toString().padStart(2, "0")}` : ""}` : `${m} min`;
 };
+
+/**
+ * Offre de vente par défaut d'une formation du catalogue (products/course-{slug} pas encore créé) : prix du
+ * catalogue. La première commande crée le produit et le prix Stripe correspondants (createCheckoutSession) ;
+ * /admin/tarifs permet ensuite de changer le prix. null si l'offre n'est pas une formation du catalogue.
+ */
+export function catalogProduct(productId: string): Product | null {
+  if (!productId.startsWith("course-")) return null;
+  const slug = productId.slice("course-".length);
+  const i = COURSES.findIndex((c) => c.slug === slug);
+  const c = COURSES[i];
+  if (!c || !(c.priceEur > 0)) return null;
+  return {
+    kind: "course",
+    label: c.title,
+    courseId: slug,
+    amount: Math.round(c.priceEur * 100),
+    currency: "eur",
+    active: true,
+    order: i,
+    stripeProductId: "",
+    stripePriceId: "",
+  };
+}

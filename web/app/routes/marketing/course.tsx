@@ -6,7 +6,7 @@
  * modifiables en place, programme modifiable, statut, pôle, niveau, suppression) et « Voir comme apprenant »
  * pour masquer toute l'interface d'administration.
  */
-import { getCourse } from "@shared/catalog";
+import { catalogProduct, getCourse } from "@shared/catalog";
 import { paths, type Course, type CourseLevel, type Product } from "@shared/models";
 import { Lock } from "lucide-react";
 import { Suspense, useMemo } from "react";
@@ -122,8 +122,9 @@ function CourseBody({ slug, view, snapshot }: { slug: string; view: ReturnType<t
   const canOpen = (l: { freePreview: boolean }) => hasAccess || l.freePreview;
   const first = lessons.find((l) => canOpen(l) && l.published) ?? lessons.find((l) => canOpen(l));
   const lessonHref = (id: string) => `/app/formations/${slug}/${id}`;
-  // Vente à l'unité : produit Stripe actif (products/course-{slug}, créé depuis /admin/tarifs).
-  const buyable = !hasAccess && !view.adminView && product.data?.active === true && product.data.kind === "course";
+  // Vente à l'unité : products/course-{slug} (/admin/tarifs), sinon prix du catalogue (produit Stripe créé au 1er achat).
+  const offer = product.data ?? (product.loading ? null : catalogProduct(productId));
+  const buyable = !hasAccess && !view.adminView && offer?.active === true && offer.kind === "course";
   const look = courseLook(slug, shown.domain);
   const save = (field: "title" | "subtitle") => (value: string) => session!.commit([{ target: "course", op: "merge", data: { [field]: value } }]);
   const cta = "inline-block rounded-full bg-accent px-7 py-3.5 text-sm font-black tracking-wide text-canvas uppercase transition hover:bg-accent-strong";
@@ -156,7 +157,7 @@ function CourseBody({ slug, view, snapshot }: { slug: string; view: ReturnType<t
           <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
             {buyable && (
               <Link to={`/app/commande/${productId}`} className={cta}>
-                Acheter · {formatEur(product.data!.amount)}
+                Acheter · {formatEur(offer!.amount)}
               </Link>
             )}
             {buyable && first ? (
