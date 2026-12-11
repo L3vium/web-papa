@@ -26,7 +26,8 @@
     "make-admin": "tsx scripts/make-admin.ts",
     "configure-auth": "tsx scripts/configure-auth.ts",
     "deploy": "node scripts/check-deploy.mjs && npm run build && firebase deploy",
-    "deploy:payments": "npx --yes firebase-tools@15 deploy --only functions:default:createCheckoutSession,functions:default:createPortalSession,functions:default:stripeWebhook,functions:default:adminUpsertProduct --project bank-risk-formation",
+    "deploy:payments": "node scripts/build-static.mjs && npx --yes firebase-tools@15 deploy --config firebase.spark.json --only functions:payments --project bank-risk-formation --force",
+    "stripe:setup": "node scripts/stripe-setup.mjs",
     "deploy:static": "node scripts/check-deploy.mjs && npm run build:static && firebase deploy --config firebase.spark.json --only hosting,firestore",
     "deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes,storage"
   },

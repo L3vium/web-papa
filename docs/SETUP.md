@@ -75,8 +75,7 @@ Le projet est passé en Blaze uniquement pour le paiement. Seules 4 fonctions so
 2. Secrets (valeurs collées par vous, jamais versionnées) :
    `npx firebase-tools@15 functions:secrets:set STRIPE_SECRET_KEY --project bank-risk-formation` (clé `sk_test_…` puis `sk_live_…`)
    `npx firebase-tools@15 functions:secrets:set STRIPE_WEBHOOK_SECRET --project bank-risk-formation` (`whsec_…`)
-3. `npm run deploy:payments` (depuis un poste connecté avec `firebase login`), puis
-   `npx firebase-tools@15 functions:artifacts:setpolicy --location europe-west1 --days 1 --force --project bank-risk-formation` (images de build supprimées : reste sous les 0,5 Go gratuits d'Artifact Registry).
+3. Plus simple : `npm run stripe:setup` fait les étapes 2 et le déploiement. Ensuite, chaque push sur `main` redéploie les fonctions (bundle léger `functions-payments/`, ~50 Ko, pour rester sous les 0,5 Go gratuits d'Artifact Registry ; `--force` règle aussi le nettoyage automatique des anciennes images).
 4. Créer les prix dans `/admin/tarifs` : le bouton « Acheter » apparaît alors sur la page de la formation.
 
 Le reste de cette section décrit la mise en production complète (toutes les fonctions, SSR, Storage), non utilisée.
