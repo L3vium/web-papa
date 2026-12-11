@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock } from "lucide-react";
+import { CheckCircle2, Clock, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { BRAND } from "@shared/brand";
 import { ButtonLink, Card, Spinner } from "~/components/ui";
@@ -70,19 +70,17 @@ export default function CheckoutSuccess() {
           {state === "pending" && (
             <>
               <Spinner className="mx-auto size-10 text-brand-600" />
-              <h1 className="mt-5 font-display text-2xl font-semibold text-ink-900">Paiement reçu, activation de votre accès…</h1>
-              <p className="mt-2 text-sm text-ink-600">Merci ! Cela ne prend généralement que quelques secondes. Ne fermez pas cette page.</p>
+              <h1 className="mt-5 font-display text-2xl font-semibold text-ink-900">Activation…</h1>
             </>
           )}
           {state === "active" && (
             <>
               <CheckCircle2 className="mx-auto size-14 text-brand-600" aria-hidden />
-              <h1 className="mt-5 font-display text-2xl font-semibold text-ink-900">Votre accès est activé !</h1>
-              <p className="mt-2 text-sm text-ink-600">Merci pour votre confiance. Votre facture est disponible dans « Mon compte ». Bonne formation !</p>
-              <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
-                <ButtonLink to="/app">Mes formations</ButtonLink>
-                <ButtonLink to="/forum" variant="secondary">
-                  Découvrir le forum
+              <h1 className="mt-5 font-display text-2xl font-semibold text-ink-900">Accès activé</h1>
+              <div className="mt-6 flex justify-center">
+                <ButtonLink to="/app">
+                  <Play aria-hidden className="size-4" fill="currentColor" />
+                  Mes formations
                 </ButtonLink>
               </div>
             </>
@@ -90,9 +88,9 @@ export default function CheckoutSuccess() {
           {state === "delayed" && (
             <>
               <Clock className="mx-auto size-12 text-gold-500" aria-hidden />
-              <h1 className="mt-5 font-display text-2xl font-semibold text-ink-900">Paiement bien reçu</h1>
+              <h1 className="mt-5 font-display text-2xl font-semibold text-ink-900">Paiement reçu</h1>
               <p className="mt-2 text-sm text-ink-600">
-                Votre accès sera activé dans quelques minutes. Si ce n'est pas le cas d'ici 15 minutes, contactez-nous
+                Accès activé d'ici quelques minutes. Sinon, contactez-nous
                 {BRAND.supportEmail && (
                   <>
                     {" "}à{" "}
@@ -104,7 +102,7 @@ export default function CheckoutSuccess() {
                 : nous réglerons cela rapidement.
               </p>
               <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
-                <ButtonLink to="/app">Aller à mes formations</ButtonLink>
+                <ButtonLink to="/app">Mes formations</ButtonLink>
               </div>
             </>
           )}

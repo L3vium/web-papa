@@ -1,6 +1,6 @@
-/** Accueil : un titre, une ligne, un bouton, les formations. Le reste du SEO passe par les balises et le JSON-LD. */
+/** Accueil : un titre, un bouton (flèche), les formations. Le reste du SEO passe par les balises et le JSON-LD. */
 import { BRAND } from "@shared/brand";
-import { Link } from "react-router";
+import { ArrowDown } from "lucide-react";
 import { CourseGrid } from "~/components/courses/CourseGrid";
 import { courseLook } from "~/components/courses/CourseArt";
 import { CATALOG_SUMMARIES, useCourseList } from "~/lib/courses";
@@ -43,19 +43,17 @@ export default function Home() {
             Formations bancaires,
             <span className="block text-accent">en vidéo.</span>
           </h1>
-          <p className="mt-6 max-w-md text-lg text-mute">Risques, conformité et finance durable. Court, clair, à jour.</p>
-          <Link
-            to="/formations"
-            className="mt-9 inline-block rounded-full bg-accent px-7 py-3.5 text-sm font-black tracking-wide text-canvas uppercase transition hover:bg-accent-strong"
-          >
-            Voir les formations
-          </Link>
+          <p className="sr-only">Risques, conformité et finance durable. Court, clair, à jour.</p>
+          <a href="#catalogue" title="Voir les formations" className="mt-10 flex size-14 items-center justify-center rounded-full bg-accent text-canvas transition hover:bg-accent-strong">
+            <ArrowDown aria-hidden className="size-6" strokeWidth={2.5} />
+            <span className="sr-only">Voir les formations</span>
+          </a>
         </div>
         <HeroArt />
       </section>
 
-      <section aria-labelledby="formations" className="container-page pb-28">
-        <h2 id="formations" className="mb-10 text-3xl font-black tracking-tight uppercase">
+      <section id="catalogue" aria-labelledby="formations" className="container-page scroll-mt-24 pb-28">
+        <h2 id="formations" className="sr-only">
           Formations
         </h2>
         <CourseGrid courses={courses} adminView={adminView} editing={editing} />

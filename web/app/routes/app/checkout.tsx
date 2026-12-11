@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, CreditCard, Lock, RefreshCcw, ShieldCheck } from "lucide-react";
+import { ChevronLeft, Infinity as InfinityIcon, Lock, RefreshCcw, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { BRAND } from "@shared/brand";
@@ -6,7 +6,7 @@ import { catalogProduct } from "@shared/catalog";
 import { paths, type Course, type Product } from "@shared/models";
 import { isValidId, useAccess } from "~/components/app/data";
 import { PageLoading, PageNotFound } from "~/components/app/PageState";
-import { Alert, Button, ButtonLink, Card, formatEur } from "~/components/ui";
+import { Alert, Button, ButtonLink, formatEur } from "~/components/ui";
 import { callFn, errorMessage } from "~/lib/api";
 import { useDocument } from "~/lib/firestore-hooks";
 import { privateMeta } from "~/lib/seo";
@@ -44,7 +44,7 @@ export default function Checkout() {
       <PageNotFound
         title="Cette offre n'est plus disponible"
         description="Le produit demandé n'existe pas ou n'est plus proposé à la vente."
-        action={<ButtonLink to="/tarifs">Voir les offres disponibles</ButtonLink>}
+        action={<ButtonLink to="/formations">Formations</ButtonLink>}
       />
     );
   }
@@ -65,18 +65,16 @@ export default function Checkout() {
   }
 
   const interval = p.interval === "year" ? "/an" : p.interval === "month" ? "/mois" : "";
-  const included = isSub
+  const perks = isSub
     ? [
-        "Toutes les formations du catalogue, y compris les nouveautés",
-        "Vidéos, quiz corrigés et ressources téléchargeables",
-        "Accès au forum et aux réponses du formateur",
-        "Résiliable en 1 clic depuis votre espace",
+        { icon: InfinityIcon, label: "Tout le catalogue" },
+        { icon: RefreshCcw, label: "Sans engagement" },
+        { icon: ShieldCheck, label: "Paiement sécurisé par Stripe" },
       ]
     : [
-        "Accès illimité à la formation, à vie",
-        "Vidéos, quiz corrigés et ressources téléchargeables",
-        "Accès au forum de la communauté",
-        "Mises à jour de la formation incluses",
+        { icon: InfinityIcon, label: "Accès à vie" },
+        { icon: RefreshCcw, label: "Mises à jour incluses" },
+        { icon: ShieldCheck, label: "Paiement sécurisé par Stripe" },
       ];
 
   async function pay() {
@@ -94,105 +92,54 @@ export default function Checkout() {
   }
 
   return (
-    <main className="container-page max-w-5xl py-8 sm:py-12">
-      <Link to={courseId ? `/formations/${courseId}` : "/tarifs"} className="inline-flex items-center gap-1 text-sm text-ink-500 hover:text-ink-800">
-        <ChevronLeft className="size-4" aria-hidden />
-        Retour
+    <main className="mx-auto max-w-md px-6 py-10 sm:py-14">
+      <Link to={courseId ? `/formations/${courseId}` : "/formations"} title="Retour" className="inline-flex size-9 items-center justify-center rounded-full text-ink-500 hover:bg-ink-100 hover:text-ink-800">
+        <ChevronLeft className="size-5" aria-hidden />
+        <span className="sr-only">Retour</span>
       </Link>
-      <h1 className="mt-3 font-display text-3xl font-semibold text-ink-900">Finaliser votre commande</h1>
+      <h1 className="mt-4 font-display text-2xl font-semibold text-ink-900">{p.label}</h1>
+      <p className="mt-3 flex items-baseline gap-2">
+        {p.compareAtAmount && p.compareAtAmount > p.amount && <span className="text-ink-400 line-through">{formatEur(p.compareAtAmount)}</span>}
+        <span className="font-display text-4xl font-bold text-ink-900">{formatEur(p.amount)}</span>
+        <span className="text-sm text-ink-500">TTC{interval}</span>
+      </p>
+      <ul className="mt-5 flex gap-2">
+        {perks.map(({ icon: Icon, label }) => (
+          <li key={label} title={label} className="flex size-10 items-center justify-center rounded-full bg-ink-100 text-ink-700">
+            <Icon aria-hidden className="size-4" />
+            <span className="sr-only">{label}</span>
+          </li>
+        ))}
+      </ul>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="space-y-6">
-          <Card>
-            <p className="text-xs font-semibold tracking-wide text-ink-500 uppercase">{isSub ? "Abonnement" : "Formation"}</p>
-            <h2 className="mt-1 font-display text-2xl font-semibold text-ink-900">{p.label}</h2>
-            {course.data && !isSub && <p className="mt-1 text-ink-600">{course.data.title}</p>}
-            {p.description && <p className="mt-3 text-sm text-ink-600">{p.description}</p>}
-            <ul className="mt-5 space-y-2.5">
-              {included.map((it) => (
-                <li key={it} className="flex items-start gap-2.5 text-sm text-ink-700">
-                  <Check className="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden />
-                  {it}
-                </li>
-              ))}
-            </ul>
-          </Card>
-
-          <ul className="grid gap-3 text-sm text-ink-600 sm:grid-cols-2">
-            <li className="flex items-start gap-2.5">
-              <ShieldCheck className="mt-0.5 size-5 shrink-0 text-brand-600" aria-hidden />
-              Paiement 100 % sécurisé par Stripe. Vos données bancaires ne transitent jamais par nos serveurs.
-            </li>
-            <li className="flex items-start gap-2.5">
-              <CreditCard className="mt-0.5 size-5 shrink-0 text-brand-600" aria-hidden />
-              Carte bancaire, Apple Pay, Google Pay{isSub ? "" : " et paiement en plusieurs fois avec Klarna"}.
-            </li>
-            {isSub && (
-              <li className="flex items-start gap-2.5">
-                <RefreshCcw className="mt-0.5 size-5 shrink-0 text-brand-600" aria-hidden />
-                Sans engagement : résiliation en 1 clic depuis « Mon compte ».
-              </li>
-            )}
-            <li className="flex items-start gap-2.5">
-              <Lock className="mt-0.5 size-5 shrink-0 text-brand-600" aria-hidden />
-              Facture disponible immédiatement dans votre espace.
-            </li>
-          </ul>
-        </div>
-
-        <aside>
-          <Card className="lg:sticky lg:top-24">
-            <h2 className="font-semibold text-ink-900">Récapitulatif</h2>
-            <div className="mt-4 flex items-baseline justify-between gap-4 border-b border-ink-100 pb-4">
-              <span className="text-sm text-ink-600">{p.label}</span>
-              <span className="text-right">
-                {p.compareAtAmount && p.compareAtAmount > p.amount && (
-                  <span className="mr-2 text-sm text-ink-400 line-through">{formatEur(p.compareAtAmount)}</span>
-                )}
-                <span className="font-display text-2xl font-semibold text-ink-900">{formatEur(p.amount)}</span>
-                <span className="text-sm text-ink-500">{interval}</span>
-              </span>
-            </div>
-            <p className="mt-2 text-xs text-ink-500">Prix TTC. Codes promo applicables à l'étape suivante.</p>
-
-            <div className="mt-5 flex items-start gap-2.5">
-              <input
-                id="waiver"
-                type="checkbox"
-                checked={waiver}
-                onChange={(e) => setWaiver(e.target.checked)}
-                className="mt-0.5 size-4 shrink-0 rounded border-ink-300 text-brand-600 focus:ring-brand-500"
-                aria-describedby="waiver-cgv"
-              />
-              <label htmlFor="waiver" className="text-xs leading-relaxed text-ink-700">
-                Je demande l'accès immédiat au contenu numérique et je reconnais renoncer expressément à mon droit de rétractation (article L221-28 13° du Code de la consommation).
-              </label>
-            </div>
-            <p id="waiver-cgv" className="mt-2 pl-6.5 text-xs text-ink-500">
-              Voir nos{" "}
-              <Link to="/cgv" target="_blank" className="font-medium text-brand-700 underline underline-offset-2">
-                conditions générales de vente
-              </Link>
-              .
-            </p>
-
-            {error && (
-              <Alert tone="error" className="mt-4">
-                {error}
-              </Alert>
-            )}
-
-            <Button size="lg" className="mt-5 w-full" onClick={pay} disabled={!waiver} loading={busy}>
-              <Lock className="size-4" aria-hidden />
-              Payer en toute sécurité
-            </Button>
-            {!waiver && <p className="mt-2 text-center text-xs text-ink-500">Cochez la case ci-dessus pour continuer.</p>}
-            <p className="mt-4 text-center text-xs text-ink-400">
-              Vous serez redirigé(e) vers Stripe puis de retour sur {BRAND.name}.
-            </p>
-          </Card>
-        </aside>
+      <div className="mt-8 flex items-start gap-2.5">
+        <input
+          id="waiver"
+          type="checkbox"
+          checked={waiver}
+          onChange={(e) => setWaiver(e.target.checked)}
+          className="mt-0.5 size-4 shrink-0 rounded border-ink-300 text-brand-600 focus:ring-brand-500"
+          aria-describedby="waiver-cgv"
+        />
+        <label htmlFor="waiver" className="text-xs leading-relaxed text-ink-600">
+          Je demande l'accès immédiat au contenu numérique et je renonce expressément à mon droit de rétractation (art. L221-28 13° C. conso.).{" "}
+          <Link id="waiver-cgv" to="/cgv" target="_blank" className="font-medium text-brand-700 underline underline-offset-2">
+            CGV
+          </Link>
+        </label>
       </div>
+
+      {error && (
+        <Alert tone="error" className="mt-4">
+          {error}
+        </Alert>
+      )}
+
+      <Button size="lg" className="mt-6 w-full" onClick={pay} disabled={!waiver} loading={busy}>
+        <Lock className="size-4" aria-hidden />
+        Payer {formatEur(p.amount)}
+      </Button>
+      <p className="sr-only">Vous serez redirigé(e) vers Stripe puis de retour sur {BRAND.name}.</p>
     </main>
   );
 }

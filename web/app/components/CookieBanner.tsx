@@ -5,7 +5,7 @@
  * - panneau « Personnaliser » réouvrable à tout moment (pied de page, page /cookies).
  * Rien n'est affiché pendant le pré-rendu (état connu seulement côté navigateur).
  */
-import { X } from "lucide-react";
+import { Cookie, Info, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Button, cx } from "~/components/ui";
@@ -127,25 +127,26 @@ export function CookieBanner() {
       {showBanner && (
         <section
           aria-label="Gestion des cookies"
-          className="fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-3xl flex-col gap-3 rounded-xl bg-panel p-4 text-sm text-mute shadow-2xl ring-1 ring-line sm:flex-row sm:items-center"
+          className="fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-md items-center gap-2 rounded-full bg-panel py-2 pr-2 pl-4 text-sm text-mute shadow-2xl ring-1 ring-line"
         >
-          <p className="flex-1">
-            Cookies nécessaires uniquement, sauf accord pour la mesure d'audience.{" "}
-            <Link to="/cookies" className="text-fg underline underline-offset-2">
-              En savoir plus
-            </Link>
+          <Cookie aria-hidden className="size-5 shrink-0 text-accent" />
+          <p className="flex-1 truncate">
+            Mesure d'audience ?<span className="sr-only"> Seuls les cookies nécessaires sont déposés sans votre accord.</span>
           </p>
-          <div className="flex shrink-0 gap-2">
-            <button type="button" onClick={openPreferences} className="rounded-lg px-3 py-1.5 font-medium hover:text-fg">
-              Choisir
-            </button>
-            <button type="button" onClick={rejectAll} className="rounded-lg px-3 py-1.5 font-medium text-fg ring-1 ring-line hover:bg-white/5">
-              Refuser
-            </button>
-            <button type="button" onClick={acceptAll} className="rounded-lg bg-fg px-3 py-1.5 font-semibold text-canvas hover:bg-white">
-              Accepter
-            </button>
-          </div>
+          <Link to="/cookies" title="En savoir plus" className="flex size-8 shrink-0 items-center justify-center rounded-full hover:bg-white/5 hover:text-fg">
+            <Info aria-hidden className="size-4" />
+            <span className="sr-only">En savoir plus</span>
+          </Link>
+          <button type="button" onClick={openPreferences} title="Choisir" className="flex size-8 shrink-0 items-center justify-center rounded-full hover:bg-white/5 hover:text-fg">
+            <SlidersHorizontal aria-hidden className="size-4" />
+            <span className="sr-only">Choisir</span>
+          </button>
+          <button type="button" onClick={rejectAll} className="shrink-0 rounded-full px-3 py-1.5 font-semibold text-fg ring-1 ring-line hover:bg-white/5">
+            Refuser
+          </button>
+          <button type="button" onClick={acceptAll} className="shrink-0 rounded-full bg-fg px-3 py-1.5 font-semibold text-canvas hover:bg-white">
+            Accepter
+          </button>
         </section>
       )}
       {ready && <PreferencesDialog />}

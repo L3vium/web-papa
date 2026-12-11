@@ -6,7 +6,7 @@
  *  - actions propres à la page (support, prompteur, synchronisation…) passées en `children`.
  * La barre elle-même (<EditToolbar>) sert aussi aux pages publiques (édition marketing, « Voir comme visiteur »).
  */
-import { CloudUpload, Eye, EyeOff, PencilLine, Undo2 } from "lucide-react";
+import { CloudUpload, Eye, EyeOff, Info, PencilLine, Undo2, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { draftKey } from "@shared/drafts";
 import type { CourseStatus } from "@shared/models";
@@ -142,9 +142,10 @@ export function EditToolbar({
     return (
       <div role="region" aria-label={`Aperçu ${audience}`} className="fixed inset-x-0 bottom-4 z-40 mx-auto flex w-fit items-center gap-2 rounded-full bg-ink-950/90 py-1.5 pr-1.5 pl-4 text-sm text-white shadow-xl backdrop-blur">
         <Eye className="size-4 text-gold-300" aria-hidden />
-        <span>{audience === "apprenant" ? "Vue apprenant : contenu publié uniquement" : "Vue visiteur : version publiée"}</span>
-        <button type="button" onClick={() => setEditMode({ learnerView: false })} className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20">
-          Quitter l'aperçu
+        <span className="sr-only">{audience === "apprenant" ? "Vue apprenant : contenu publié uniquement" : "Vue visiteur : version publiée"}</span>
+        <button type="button" onClick={() => setEditMode({ learnerView: false })} title="Quitter l'aperçu" className="flex size-8 items-center justify-center rounded-full bg-white/10 hover:bg-white/20">
+          <X className="size-4" aria-hidden />
+          <span className="sr-only">Quitter l'aperçu</span>
         </button>
       </div>
     );
@@ -160,10 +161,11 @@ export function EditToolbar({
         role="switch"
         aria-checked={mode.editing}
         onClick={() => setEditMode({ editing: !mode.editing })}
+        title="Mode édition"
         className={cx("inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 font-semibold transition-colors", mode.editing ? "bg-gold-400 text-ink-950" : "hover:bg-white/10")}
       >
         <PencilLine className="size-4" aria-hidden />
-        Mode édition
+        <span className="sr-only">Mode édition</span>
         <span aria-hidden className={cx("relative h-4 w-7 rounded-full transition-colors", mode.editing ? "bg-ink-950/25" : "bg-white/20")}>
           <span className={cx("absolute top-0.5 size-3 rounded-full bg-white transition-all", mode.editing ? "left-3.5" : "left-0.5")} />
         </span>
@@ -172,8 +174,9 @@ export function EditToolbar({
       {mode.editing && (
         <>
           {status && (
-            <span className="hidden shrink-0 px-2 text-xs text-ink-300 md:inline" title={statusHint}>
-              {status}
+            <span className="hidden shrink-0 px-1.5 text-ink-300 md:inline" title={`${status}${statusHint ? ` — ${statusHint}` : ""}`}>
+              <Info className="size-4" aria-hidden />
+              <span className="sr-only">{status}</span>
             </span>
           )}
           {children && <span className="mx-1 h-5 w-px shrink-0 bg-white/15" aria-hidden />}
@@ -190,17 +193,19 @@ export function EditToolbar({
                   title="Abandonner toutes les modifications non publiées"
                 >
                   {busy === "discard" ? <Spinner className="size-3.5" /> : <Undo2 className="size-3.5" aria-hidden />}
-                  <span className="hidden sm:inline">Abandonner</span>
+                  <span className="sr-only">Abandonner</span>
                 </button>
               )}
               <button
                 type="button"
                 onClick={onPublish}
                 disabled={!count || !!busy}
+                title="Publier les modifications"
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-brand-500 px-3 py-1.5 font-semibold text-white hover:bg-brand-600 disabled:bg-white/10 disabled:text-ink-300"
               >
                 {busy === "publish" ? <Spinner className="size-4" /> : <CloudUpload className="size-4" aria-hidden />}
-                Publier les modifications ({count})
+                {count}
+                <span className="sr-only"> modification(s) à publier</span>
               </button>
             </>
           )}
@@ -219,7 +224,7 @@ export function EditToolbar({
         }
       >
         <EyeOff className="size-4" aria-hidden />
-        <span className="hidden sm:inline">{`Voir comme ${audience}`}</span>
+        <span className="sr-only">{`Voir comme ${audience}`}</span>
       </button>
     </div>
   );

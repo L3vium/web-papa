@@ -5,14 +5,14 @@
  * (pas de saut de mise en page, pas de flash « Connexion » pour un membre connecté).
  */
 import { BRAND } from "@shared/brand";
-import { ChevronDown, LogOut, ShieldCheck, UserRound } from "lucide-react";
+import { ChevronDown, LayoutGrid, LogIn, LogOut, ShieldCheck, UserRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { Logo } from "~/components/marketing/Logo";
 import { cx } from "~/components/ui";
 import { signOut, useAuth } from "~/lib/auth";
 
-export const MAIN_NAV = [{ to: "/formations", label: "Formations" }] as const;
+export const MAIN_NAV = [{ to: "/formations", label: "Formations", icon: LayoutGrid }] as const;
 
 function AccountMenu() {
   const { user, claims } = useAuth();
@@ -81,12 +81,11 @@ function AuthActions() {
   return (
     <Link
       to="/connexion"
-      className={cx(
-        "rounded-full px-5 py-2 text-xs font-black tracking-wide text-accent uppercase ring-2 ring-accent transition hover:bg-accent hover:text-canvas",
-        loading && "invisible",
-      )}
+      title="Connexion"
+      className={cx("flex size-10 items-center justify-center rounded-full text-accent ring-2 ring-accent transition hover:bg-accent hover:text-canvas", loading && "invisible")}
     >
-      Connexion
+      <LogIn aria-hidden className="size-4" strokeWidth={2.5} />
+      <span className="sr-only">Connexion</span>
     </Link>
   );
 }
@@ -104,9 +103,11 @@ export function SiteHeader() {
               <li key={item.to}>
                 <NavLink
                   to={item.to}
-                  className={({ isActive }) => cx("rounded-lg px-3 py-2 text-sm font-bold tracking-wide uppercase transition-colors", isActive ? "text-fg" : "text-mute hover:text-fg")}
+                  title={item.label}
+                  className={({ isActive }) => cx("flex size-10 items-center justify-center rounded-full transition-colors", isActive ? "bg-white/10 text-fg" : "text-mute hover:bg-white/5 hover:text-fg")}
                 >
-                  {item.label}
+                  <item.icon aria-hidden className="size-5" />
+                  <span className="sr-only">{item.label}</span>
                 </NavLink>
               </li>
             ))}
